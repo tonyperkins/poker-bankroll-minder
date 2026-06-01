@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Poker Bankroll Minder — Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#090d0c;
+    --app-bg:#0c1110;
+    --surface:#141b19;
+    --surface-2:#1a2422;
+    --surface-3:#212d2a;
+    --line:rgba(255,255,255,.07);
+    --line-2:rgba(255,255,255,.11);
+    --text:#eef3f1;
+    --muted:#8b9a94;
+    --faint:#5b6964;
+    --green:#41e0a3;
+    --green-dim:#1f8d68;
+    --red:#ff7a6b;
+    --gold:#e6b65c;
+    --glow:rgba(65,224,163,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Schibsted Grotesk',sans-serif;
+    background:
+      radial-gradient(1100px 700px at 15% -5%, rgba(65,224,163,.06), transparent 60%),
+      radial-gradient(900px 600px at 100% 10%, rgba(230,182,92,.04), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    padding:48px 32px 80px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .page-head{max-width:1200px;margin:0 auto 44px}
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--green);opacity:.85}
+  .page-head h1{font-family:'Bricolage Grotesque';font-weight:700;font-size:42px;letter-spacing:-.02em;margin:10px 0 6px}
+  .page-head p{color:var(--muted);font-size:15px;max-width:680px;line-height:1.5}
+  .legend{display:flex;gap:18px;margin-top:18px;flex-wrap:wrap;font-size:12.5px;color:var(--faint);font-family:'JetBrains Mono',monospace}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .dot{width:9px;height:9px;border-radius:50%}
+
+  .board{display:flex;flex-wrap:wrap;gap:40px 36px;justify-content:center;max-width:1400px;margin:0 auto}
+  .frame-wrap{display:flex;flex-direction:column;gap:14px;align-items:center}
+  .frame-label{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.04em;color:var(--muted)}
+  .frame-label b{color:var(--text);font-weight:600}
+
+  /* phone */
+  .phone{
+    width:372px;height:780px;border-radius:46px;padding:11px;
+    background:linear-gradient(155deg,#23302c,#0d1413);
+    box-shadow:0 40px 80px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.04),inset 0 0 0 1.5px rgba(255,255,255,.05);
+  }
+  .screen{position:relative;width:100%;height:100%;border-radius:36px;background:var(--app-bg);overflow:hidden;display:flex;flex-direction:column}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:14px 26px 6px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text);font-weight:500}
+  .statusbar .right{display:flex;gap:6px;align-items:center;opacity:.85}
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:96px;height:26px;background:#05080700;border-radius:14px;display:flex;justify-content:center;align-items:center}
+  .notch::after{content:"";width:54px;height:6px;border-radius:6px;background:rgba(0,0,0,.55)}
+
+  .body{flex:1;overflow:hidden;padding:6px 18px 0;display:flex;flex-direction:column}
+  .scroll{flex:1;overflow:hidden}
+
+  .apphead{display:flex;justify-content:space-between;align-items:center;padding:6px 2px 14px}
+  .apphead .title{font-family:'Bricolage Grotesque';font-weight:600;font-size:22px;letter-spacing:-.01em}
+  .apphead .sub{font-size:12px;color:var(--faint)}
+  .icon-btn{width:36px;height:36px;border-radius:11px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:16px}
+
+  /* tab bar */
+  .tabbar{display:flex;align-items:center;justify-content:space-around;padding:10px 14px 26px;border-top:1px solid var(--line);background:linear-gradient(0deg,var(--app-bg),transparent)}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--faint);font-family:'JetBrains Mono',monospace;flex:1}
+  .tab .ti{font-size:18px;line-height:1}
+  .tab.active{color:var(--green)}
+  .tab.fab{flex:0 0 auto}
+  .fab-btn{width:54px;height:54px;border-radius:18px;background:linear-gradient(150deg,var(--green),var(--green-dim));display:flex;align-items:center;justify-content:center;color:#06140f;font-size:28px;font-weight:600;margin-top:-22px;box-shadow:0 12px 24px -8px rgba(65,224,163,.5),inset 0 1px 0 rgba(255,255,255,.4)}
+
+  /* generic cards */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+  .card.tight{padding:14px}
+  .mono{font-family:'JetBrains Mono',monospace;font-feature-settings:"tnum"}
+  .pos{color:var(--green)} .neg{color:var(--red)} .muted{color:var(--muted)} .faint{color:var(--faint)}
+  .label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-family:'JetBrains Mono',monospace}
+
+  /* hero bankroll */
+  .hero{background:linear-gradient(160deg,var(--surface-2),var(--surface));border:1px solid var(--line-2);border-radius:22px;padding:18px 18px 8px;position:relative;overflow:hidden}
+  .hero::before{content:"";position:absolute;inset:0;background:radial-gradient(400px 160px at 80% -20%,var(--glow),transparent 70%)}
+  .hero .label{position:relative}
+  .bankroll{position:relative;font-family:'Bricolage Grotesque';font-weight:700;font-size:40px;letter-spacing:-.02em;margin-top:4px}
+  .bankroll small{font-size:20px;color:var(--muted);font-weight:500}
+  .delta{position:relative;display:inline-flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:13px;margin-top:4px}
+  .curve{margin-top:10px;position:relative}
+  .periods{display:flex;gap:6px;margin-top:10px;position:relative}
+  .chip{font-family:'JetBrains Mono',monospace;font-size:11px;padding:5px 10px;border-radius:9px;background:rgba(255,255,255,.04);color:var(--muted);border:1px solid transparent}
+  .chip.on{background:rgba(65,224,163,.13);color:var(--green);border-color:rgba(65,224,163,.25)}
+
+  /* stat grid */
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .stat .label{margin-bottom:5px}
+  .stat .val{font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:600;letter-spacing:-.01em}
+  .stat .vsub{font-size:11px;color:var(--faint)}
+
+  .section-h{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 10px}
+  .section-h .h{font-family:'Bricolage Grotesque';font-weight:600;font-size:15px}
+  .section-h .a{font-size:12px;color:var(--green);font-family:'JetBrains Mono',monospace}
+
+  /* session row */
+  .srow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .srow:last-child{border-bottom:none}
+  .sicon{width:40px;height:40px;border-radius:12px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;border:1px solid var(--line)}
+  .sicon.trny{color:var(--gold)} .sicon.cash{color:var(--green)}
+  .smeta{flex:1;min-width:0}
+  .sname{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ssub{font-size:11.5px;color:var(--faint);font-family:'JetBrains Mono',monospace;margin-top:2px}
+  .sprofit{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600;text-align:right}
+  .sprofit .t{display:block;font-size:10px;color:var(--faint);font-weight:400;margin-top:2px}
+
+  .banner{display:flex;align-items:center;gap:11px;background:rgba(65,224,163,.08);border:1px solid rgba(65,224,163,.22);border-radius:14px;padding:11px 13px;margin-bottom:4px}
+  .pulse{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(65,224,163,.18)}
+  .banner .bt{flex:1;font-size:12.5px}
+  .banner .bt b{font-weight:600}
+  .banner .bc{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--green);font-weight:600}
+
+  /* segmented */
+  .seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:4px;gap:4px}
+  .seg div{flex:1;text-align:center;font-size:13px;font-weight:600;padding:9px;border-radius:10px;color:var(--muted)}
+  .seg div.on{background:var(--surface-3);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+
+  .field{margin-top:14px}
+  .field .label{margin-bottom:8px}
+  .chips-row{display:flex;gap:8px;flex-wrap:wrap}
+  .pick{font-size:13px;padding:9px 13px;border-radius:11px;background:var(--surface);border:1px solid var(--line);color:var(--text);font-weight:500;display:inline-flex;align-items:center;gap:7px}
+  .pick.on{border-color:rgba(65,224,163,.4);background:rgba(65,224,163,.1);color:var(--green)}
+  .pick .g{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint)}
+  .pick.on .g{color:rgba(65,224,163,.7)}
+  .pick.add{border-style:dashed;color:var(--faint)}
+
+  .amount-in{display:flex;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
+  .amount-in .cur{font-family:'JetBrains Mono',monospace;font-size:24px;color:var(--faint);margin-right:6px}
+  .amount-in .num{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:600;color:var(--text)}
+  .amount-in .cursor{width:2px;height:28px;background:var(--green);margin-left:2px;animation:blink 1.1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  .primary{margin-top:auto;background:linear-gradient(150deg,var(--green),var(--green-dim));color:#06140f;font-weight:700;font-size:15px;text-align:center;padding:16px;border-radius:16px;box-shadow:0 14px 28px -12px rgba(65,224,163,.5);font-family:'Schibsted Grotesk'}
+  .ghost{text-align:center;font-size:13px;color:var(--muted);margin-top:12px;font-family:'JetBrains Mono',monospace}
+
+  /* live clock */
+  .clockwrap{text-align:center;padding:10px 0 6px}
+  .clock{font-family:'JetBrains Mono',monospace;font-size:46px;font-weight:700;letter-spacing:.02em}
+  .clock .live{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:var(--green);letter-spacing:.18em;vertical-align:middle;margin-left:10px}
+  .live .pulse{width:7px;height:7px}
+  .venuepill{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:12.5px;margin-top:6px}
+  .venuepill .g{font-family:'JetBrains Mono',monospace;color:var(--gold);font-size:11px}
+
+  .ledger{margin-top:6px}
+  .ledger .li{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+  .ledger .li .ll{font-size:13px}
+  .ledger .li .lt{font-size:11px;color:var(--faint);font-family:'JetBrains Mono',monospace}
+  .ledger .li .lv{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600}
+  .addline{display:flex;gap:8px;margin-top:12px}
+  .addline .b{flex:1;text-align:center;font-size:12.5px;font-weight:600;padding:11px;border-radius:12px;border:1px dashed var(--line-2);color:var(--muted)}
+  .invested{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-2)}
+  .invested .lbl{font-size:13px;color:var(--muted)}
+  .invested .v{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700}
+
+  /* detail rows */
+  .drow{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .drow:last-child{border-bottom:none}
+  .drow .dv{font-family:'JetBrains Mono',monospace;font-weight:600}
+  .bigprofit{text-align:center;padding:18px 0 6px}
+  .bigprofit .n{font-family:'Bricolage Grotesque';font-weight:700;font-size:42px;letter-spacing:-.02em}
+  .bigprofit .l{font-size:12px;color:var(--faint);font-family:'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
+  .notebox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px;margin-top:12px;font-size:13px;color:var(--muted);line-height:1.5;font-style:italic}
+
+  /* analytics bars */
+  .bar-item{margin-bottom:13px}
+  .bar-top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}
+  .bar-top .bv{font-family:'JetBrains Mono',monospace;font-weight:600}
+  .track{height:9px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+  .fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--green-dim),var(--green))}
+  .fill.r{background:linear-gradient(90deg,#9c4036,var(--red))}
+  .mini2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}
+  .donut-wrap{display:flex;align-items:center;gap:16px}
+  .filterbar{display:flex;gap:7px;overflow:hidden;margin-bottom:4px}
+  .filterbar .f{font-family:'JetBrains Mono',monospace;font-size:11px;padding:6px 11px;border-radius:9px;background:var(--surface);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .filterbar .f.on{background:rgba(65,224,163,.12);color:var(--green);border-color:rgba(65,224,163,.25)}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <div class="eyebrow">Poker Bankroll Minder · v1 mockups</div>
+  <h1>Design board</h1>
+  <p>Mobile-first PWA, refined dark / data-forward. Six core screens. The whole app is built around one thing: logging a session in five taps and a number, even on dead casino wifi. Money figures use tabular mono; positive/negative carry color semantics throughout.</p>
+  <div class="legend">
+    <span><span class="dot" style="background:var(--green)"></span>profit / accent</span>
+    <span><span class="dot" style="background:var(--red)"></span>loss</span>
+    <span><span class="dot" style="background:var(--gold)"></span>tournament</span>
+    <span>Bricolage Grotesque · Schibsted Grotesk · JetBrains Mono</span>
+  </div>
+</div>
+
+<div class="board">
+
+  <!-- 1. HOME / DASHBOARD -->
+  <div class="frame-wrap">
+    <div class="frame-label"><b>01</b> · Home / Dashboard</div>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><span class="right">●●● ⌃ 87%</span></div>
+      <div class="body">
+        <div class="apphead">
+          <div><div class="title">Bankroll</div><div class="sub">Tony · 47 sessions logged</div></div>
+          <div class="icon-btn">☰</div>
+        </div>
+        <div class="scroll">
+          <div class="hero">
+            <div class="label">Current bankroll</div>
+            <div class="bankroll mono">$14,820<small>.00</small></div>
+            <div class="delta pos">▲ +$2,340 <span class="faint">· last 30d</span></div>
+            <div class="curve">
+              <svg viewBox="0 0 320 110" width="100%" height="92" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#41e0a3" stop-opacity=".28"/>
+                    <stop offset="1" stop-color="#41e0a3" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0,92 C28,86 44,70 70,74 C100,79 116,52 140,58 C168,65 184,34 210,40 C242,47 256,20 282,26 C302,30 312,16 320,20 L320,110 L0,110 Z" fill="url(#g1)"/>
+                <path d="M0,92 C28,86 44,70 70,74 C100,79 116,52 140,58 C168,65 184,34 210,40 C242,47 256,20 282,26 C302,30 312,16 320,20" fill="none" stroke="#41e0a3" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="320" cy="20" r="3.5" fill="#41e0a3"/>
+              </svg>
+            </div>
+            <div class="periods">
+              <span class="chip">7d</span><span class="chip on">30d</span><span class="chip">90d</span><span class="chip">YTD</span><span class="chip">All</span>
+            </div>
+          </div>
+
+          <div class="stats">
+            <div class="card stat tight"><div class="label">Hourly</div><div class="val pos mono">+$38<span class="vsub"> /hr</span></div></div>
+            <div class="card stat tight"><div class="label">Win rate</div><div class="val mono">62%<span class="vsub"> · 29W</span></div></div>
+            <div class="card stat tight"><div class="label">This month</div><div class="val pos mono">+$2,340</div></div>
+            <div class="card stat tight"><div class="label">Sessions</div><div class="val mono">11<span class="vsub"> · 58h</span></div></div>
+          </div>
+
+          <div class="section-h"><div class="h">Recent sessions</div><div class="a">See all →</div></div>
+          <div class="card tight">
+            <div class="srow">
+              <div class="sicon cash">♠</div>
+              <div class="smeta"><div class="sname">Texas Card House · Dallas</div><div class="ssub">1/2/5 PLO · 6h 12m</div></div>
+              <div class="sprofit pos">+$640<span class="t">$38/hr</span></div>
+            </div>
+            <div class="srow">
+              <div class="sicon cash">♠</div>
+              <div class="smeta"><div class="sname">Texas Card House · Dallas</div><div class="ssub">2/5 NLH · 4h 30m</div></div>
+              <div class="sprofit neg">−$310<span class="t">−$69/hr</span></div>
+            </div>
+            <div class="srow">
+              <div class="sicon trny">♣</div>
+              <div class="smeta"><div class="sname">WSOP Circuit · $400 NLH</div><div class="ssub">Tournament · 142nd</div></div>
+              <div class="sprofit neg">−$400<span class="t">busted</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab active"><span class="ti">◈</span>Home</div>
+        <div class="tab"><span class="ti">≣</span>Sessions</div>
+        <div class="tab fab"><div class="fab-btn">+</div></div>
+        <div class="tab"><span class="ti">▤</span>Stats</div>
+        <div class="tab"><span class="ti">⋯</span>More</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 2. LOG SESSION -->
+  <div class="frame-wrap">
+    <div class="frame-label"><b>02</b> · Log Session (fast entry)</div>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><span class="right">●●● ⌃ 87%</span></div>
+      <div class="body">
+        <div class="apphead">
+          <div><div class="title">New session</div><div class="sub">5 taps + a number</div></div>
+          <div class="icon-btn">✕</div>
+        </div>
+        <div class="scroll" style="display:flex;flex-direction:column">
+          <div class="seg"><div class="on">Cash</div><div>Tournament</div></div>
+
+          <div class="field">
+            <div class="label">Venue · recent</div>
+            <div class="chips-row">
+              <span class="pick on">Texas Card House <span class="g">Dallas</span></span>
+              <span class="pick">The Lodge</span>
+            </div>
+            <div class="chips-row" style="margin-top:8px">
+              <span class="pick add">+ new venue</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label">Game · recent</div>
+            <div class="chips-row">
+              <span class="pick on">PLO <span class="g">1/2/5</span></span>
+              <span class="pick">NLH <span class="g">2/5</span></span>
+              <span class="pick">NLH <span class="g">1/3</span></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label">Buy-in</div>
+            <div class="amount-in"><span class="cur">$</span><span class="num">500</span><span class="cursor"></span></div>
+          </div>
+
+          <div class="field">
+            <div class="label">Start time</div>
+            <div class="card tight mono" style="font-size:13px;display:flex;justify-content:space-between;align-items:center">
+              <span>Now · Today 9:41 PM</span><span class="faint">edit</span>
+            </div>
+          </div>
+
+          <div class="primary">Start session ▸</div>
+          <div class="ghost">or log a completed session</div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><span class="ti">◈</span>Home</div>
+        <div class="tab"><span class="ti">≣</span>Sessions</div>
+        <div class="tab fab"><div class="fab-btn">+</div></div>
+        <div class="tab"><span class="ti">▤</span>Stats</div>
+        <div class="tab"><span class="ti">⋯</span>More</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 3. ACTIVE SESSION -->
+  <div class="frame-wrap">
+    <div class="frame-label"><b>03</b> · Active Session (live)</div>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><span class="right">●●● ⌃ 86%</span></div>
+      <div class="body">
+        <div class="apphead">
+          <div><div class="title">In progress</div><div class="sub">Started 6:54 PM</div></div>
+          <div class="icon-btn">✎</div>
+        </div>
+        <div class="scroll" style="display:flex;flex-direction:column">
+          <div class="clockwrap">
+            <div class="clock mono">2:47:13 <span class="live"><span class="pulse"></span>LIVE</span></div>
+            <div class="venuepill">Texas Card House · Dallas <span class="g">PLO 1/2/5</span></div>
+          </div>
+
+          <div class="section-h" style="margin-bottom:6px"><div class="h">Buy-ins</div><div class="a faint" style="color:var(--faint)">3 bullets</div></div>
+          <div class="card tight">
+            <div class="ledger" style="margin-top:0">
+              <div class="li"><div><div class="ll">Initial buy-in</div><div class="lt">6:54 PM</div></div><div class="lv">$500</div></div>
+              <div class="li"><div><div class="ll">Rebuy</div><div class="lt">8:10 PM</div></div><div class="lv">$300</div></div>
+              <div class="li"><div><div class="ll">Top-off</div><div class="lt">9:22 PM</div></div><div class="lv">$200</div></div>
+            </div>
+            <div class="addline">
+              <div class="b">+ Buy-in</div><div class="b">+ Expense</div><div class="b">✎ Note</div>
+            </div>
+            <div class="invested"><span class="lbl">Invested</span><span class="v mono">$1,000</span></div>
+          </div>
+
+          <div class="primary">Cash out &amp; end ▸</div>
+          <div class="ghost">abandon session</div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><span class="ti">◈</span>Home</div>
+        <div class="tab"><span class="ti">≣</span>Sessions</div>
+        <div class="tab fab"><div class="fab-btn">+</div></div>
+        <div class="tab"><span class="ti">▤</span>Stats</div>
+        <div class="tab"><span class="ti">⋯</span>More</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 4. SESSIONS LIST -->
+  <div class="frame-wrap">
+    <div class="frame-label"><b>04</b> · Sessions list</div>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><span class="right">●●● ⌃ 86%</span></div>
+      <div class="body">
+        <div class="apphead">
+          <div><div class="title">Sessions</div><div class="sub">47 total · +$14,820 lifetime</div></div>
+          <div class="icon-btn">⚲</div>
+        </div>
+        <div class="filterbar">
+          <span class="f on">All</span><span class="f">Cash</span><span class="f">Tourney</span><span class="f">TCH</span><span class="f">PLO</span><span class="f">90d</span>
+        </div>
+        <div class="scroll">
+          <div class="banner" style="margin-top:12px">
+            <span class="pulse"></span>
+            <div class="bt"><b>Session in progress</b><br><span class="faint" style="font-size:11px">TCH Dallas · PLO 1/2/5 · 2h 47m</span></div>
+            <div class="bc">$1,000 in</div>
+          </div>
+          <div class="card tight" style="margin-top:12px">
+            <div class="srow"><div class="sicon cash">♠</div><div class="smeta"><div class="sname">Texas Card House · Dallas</div><div class="ssub">1/2/5 PLO · 6h 12m · May 28</div></div><div class="sprofit pos">+$640</div></div>
+            <div class="srow"><div class="sicon cash">♠</div><div class="smeta"><div class="sname">Texas Card House · Dallas</div><div class="ssub">2/5 NLH · 4h 30m · May 26</div></div><div class="sprofit neg">−$310</div></div>
+            <div class="srow"><div class="sicon cash">♠</div><div class="smeta"><div class="sname">The Lodge · Round Rock</div><div class="ssub">1/3 NLH · 5h 05m · May 24</div></div><div class="sprofit pos">+$215</div></div>
+            <div class="srow"><div class="sicon trny">♣</div><div class="smeta"><div class="sname">WSOP Circuit · $400 NLH</div><div class="ssub">Tournament · 142nd · May 21</div></div><div class="sprofit neg">−$400</div></div>
+            <div class="srow"><div class="sicon trny">♣</div><div class="smeta"><div class="sname">TCH Sunday · $250 PLO</div><div class="ssub">Tournament · 3rd / 88 · May 19</div></div><div class="sprofit pos">+$1,820</div></div>
+            <div class="srow"><div class="sicon cash">♠</div><div class="smeta"><div class="sname">Texas Card House · Dallas</div><div class="ssub">5/5 PLO · 7h 40m · May 16</div></div><div class="sprofit pos">+$2,110</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><span class="ti">◈</span>Home</div>
+        <div class="tab active"><span class="ti">≣</span>Sessions</div>
+        <div class="tab fab"><div class="fab-btn">+</div></div>
+        <div class="tab"><span class="ti">▤</span>Stats</div>
+        <div class="tab"><span class="ti">⋯</span>More</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 5. SESSION DETAIL -->
+  <div class="frame-wrap">
+    <div class="frame-label"><b>05</b> · Session detail</div>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><span class="right">●●● ⌃ 85%</span></div>
+      <div class="body">
+        <div class="apphead">
+          <div><div class="title">Session</div><div class="sub">May 28 · Texas Card House</div></div>
+          <div class="icon-btn">✎</div>
+        </div>
+        <div class="scroll">
+          <div class="bigprofit">
+            <div class="l">Net profit</div>
+            <div class="n pos mono">+$640</div>
+          </div>
+          <div class="stats" style="margin-top:4px">
+            <div class="card stat tight"><div class="label">Hourly</div><div class="val pos mono">+$103</div></div>
+            <div class="card stat tight"><div class="label">BB/hr</div><div class="val pos mono">+20.6</div></div>
+          </div>
+
+          <div class="section-h"><div class="h">Breakdown</div></div>
+          <div class="card tight">
+            <div class="drow"><span class="muted">Game</span><span class="dv">PLO 1/2/5</span></div>
+            <div class="drow"><span class="muted">Duration</span><span class="dv mono">6h 12m</span></div>
+            <div class="drow"><span class="muted">Buy-ins (×3)</span><span class="dv mono neg">−$1,000</span></div>
+            <div class="drow"><span class="muted">Cash out</span><span class="dv mono">$1,640</span></div>
+            <div class="drow"><span class="muted">Expenses</span><span class="dv mono neg">−$45</span></div>
+            <div class="drow"><span class="muted">Time charge (est)</span><span class="dv mono faint">~$62</span></div>
+            <div class="drow"><span style="font-weight:600">After overhead</span><span class="dv mono pos">+$533</span></div>
+          </div>
+
+          <div class="notebox">"Bomb-pot table, soft 9pm. Villain in seat 4 over-bluffing rivers — three-bet light worked. Quit on a high."</div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><span class="ti">◈</span>Home</div>
+        <div class="tab active"><span class="ti">≣</span>Sessions</div>
+        <div class="tab fab"><div class="fab-btn">+</div></div>
+        <div class="tab"><span class="ti">▤</span>Stats</div>
+        <div class="tab"><span class="ti">⋯</span>More</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 6. STATS / ANALYTICS -->
+  <div class="frame-wrap">
+    <div class="frame-label"><b>06</b> · Stats / Analytics</div>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><span class="right">●●● ⌃ 85%</span></div>
+      <div class="body">
+        <div class="apphead">
+          <div><div class="title">Analytics</div><div class="sub">All time · 47 sessions</div></div>
+          <div class="icon-btn">⚲</div>
+        </div>
+        <div class="filterbar">
+          <span class="f on">All time</span><span class="f">Cash</span><span class="f">Tourney</span><span class="f">By venue</span>
+        </div>
+        <div class="scroll">
+          <div class="mini2" style="margin-top:12px">
+            <div class="card stat tight"><div class="label">Total P&amp;L</div><div class="val pos mono">+$14,820</div></div>
+            <div class="card stat tight"><div class="label">$/hour</div><div class="val pos mono">+$41</div></div>
+            <div class="card stat tight"><div class="label">Trny ROI</div><div class="val pos mono">+34%</div></div>
+            <div class="card stat tight"><div class="label">ITM</div><div class="val mono">28%</div></div>
+          </div>
+
+          <div class="section-h"><div class="h">Profit by game</div></div>
+          <div class="card">
+            <div class="bar-item"><div class="bar-top"><span>PLO 1/2/5</span><span class="bv pos">+$8,240</span></div><div class="track"><div class="fill" style="width:100%"></div></div></div>
+            <div class="bar-item"><div class="bar-top"><span>NLH 2/5</span><span class="bv pos">+$4,110</span></div><div class="track"><div class="fill" style="width:62%"></div></div></div>
+            <div class="bar-item"><div class="bar-top"><span>PLO 5/5</span><span class="bv pos">+$3,290</span></div><div class="track"><div class="fill" style="width:48%"></div></div></div>
+            <div class="bar-item" style="margin-bottom:0"><div class="bar-top"><span>NLH 1/3</span><span class="bv neg">−$820</span></div><div class="track"><div class="fill r" style="width:18%"></div></div></div>
+          </div>
+
+          <div class="section-h"><div class="h">Profit by venue</div></div>
+          <div class="card">
+            <div class="bar-item"><div class="bar-top"><span>Texas Card House</span><span class="bv pos">+$11,650</span></div><div class="track"><div class="fill" style="width:100%"></div></div></div>
+            <div class="bar-item" style="margin-bottom:0"><div class="bar-top"><span>The Lodge</span><span class="bv pos">+$3,170</span></div><div class="track"><div class="fill" style="width:34%"></div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><span class="ti">◈</span>Home</div>
+        <div class="tab"><span class="ti">≣</span>Sessions</div>
+        <div class="tab fab"><div class="fab-btn">+</div></div>
+        <div class="tab active"><span class="ti">▤</span>Stats</div>
+        <div class="tab"><span class="ti">⋯</span>More</div>
+      </div>
+    </div></div>
+  </div>
+
+</div>
+</body>
+</html>
