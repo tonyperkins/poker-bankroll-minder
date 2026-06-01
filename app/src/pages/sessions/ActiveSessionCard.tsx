@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { PlusCircle, CheckCircle, Receipt } from 'lucide-react'
 import { addBuyIn, addExpense, closeCashSession } from '@/hooks/useSessions'
 import { formatCurrency, formatDuration } from '@/lib/utils'
+import { parseCents } from '@/lib/money'
 import type { CashSession, ExpenseType } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -47,7 +48,7 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
 
   async function handleBuyIn(e: React.FormEvent) {
     e.preventDefault()
-    const amount = parseFloat(buyInAmount)
+    const amount = parseCents(buyInAmount)
     if (!amount || amount <= 0) return
     setSaving(true)
     await addBuyIn(session.id, amount)
@@ -58,7 +59,7 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
 
   async function handleExpense(e: React.FormEvent) {
     e.preventDefault()
-    const amount = parseFloat(expenseAmount)
+    const amount = parseCents(expenseAmount)
     if (!amount || amount <= 0) return
     setSaving(true)
     await addExpense(session.id, { type: expenseType, amount, notes: expenseNotes || undefined })
@@ -70,8 +71,8 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
 
   async function handleClose(e: React.FormEvent) {
     e.preventDefault()
-    const amount = parseFloat(cashOut)
-    if (amount < 0) return
+    const amount = parseCents(cashOut)
+    if (amount === null || amount < 0) return
     setSaving(true)
     await closeCashSession(session.id, amount, closeNotes)
     setSaving(false)
@@ -160,12 +161,12 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
           {cashOut !== '' && (
             <div className={cn(
               'rounded-lg px-3 py-2 text-sm font-medium',
-              parseFloat(cashOut) - totalBuyIns >= 0
+              (parseCents(cashOut) ?? 0) - totalBuyIns >= 0
                 ? 'bg-green-950/40 text-[var(--color-green)]'
                 : 'bg-red-950/40 text-[var(--color-red)]'
             )}>
-              {parseFloat(cashOut) - totalBuyIns >= 0 ? '+' : ''}
-              {formatCurrency(parseFloat(cashOut) - totalBuyIns)}
+              {(parseCents(cashOut) ?? 0) - totalBuyIns >= 0 ? '+' : ''}
+              {formatCurrency((parseCents(cashOut) ?? 0) - totalBuyIns)}
             </div>
           )}
           <input placeholder="Notes (optional)" value={closeNotes} onChange={e => setCloseNotes(e.target.value)} className="input" />

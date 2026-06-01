@@ -183,11 +183,7 @@ export function deriveGameLabel(config: GameConfig): string {
   return config.name ?? `${stakeLabel} ${gameLabel}`
 }
 
-// Round to cents to avoid float drift accumulating in sums (spec §12).
-function round2(n: number): number {
-  return Math.round(n * 100) / 100
-}
-
+// All money is integer cents (lib/money.ts), so these sums are exact.
 export function sessionProfit(session: Session): number | null {
   if (session.kind === 'cash') {
     const totalBuyIns = session.buyIns.reduce((sum, b) => sum + b.amount, 0)
@@ -195,14 +191,14 @@ export function sessionProfit(session: Session): number | null {
       // Open session (no cashOut, not ended yet) => profit is not yet meaningful.
       if (!session.endedAt) return null
       // Closed but no cashOut recorded => treat cashOut as 0 (busted).
-      return round2(0 - totalBuyIns)
+      return 0 - totalBuyIns
     }
-    return round2(session.cashOut - totalBuyIns)
+    return session.cashOut - totalBuyIns
   }
   // tournament
   const totalEntries = session.entries.reduce((sum, e) => sum + e.amount, 0)
   const payout = session.payout?.amount ?? 0
-  return round2(payout - totalEntries)
+  return payout - totalEntries
 }
 
 export function sessionDurationHours(session: BaseSession): number | null {
