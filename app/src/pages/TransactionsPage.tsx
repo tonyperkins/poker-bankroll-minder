@@ -1,7 +1,5 @@
-import { useTransactions } from '@/hooks/useTransactions'
+import { useTransactions, softDeleteTransaction } from '@/hooks/useTransactions'
 import { useVenues } from '@/hooks/useVenues'
-import { db } from '@/lib/db'
-import { supabase } from '@/lib/supabase'
 import { formatCurrency } from '@/lib/utils'
 import { Calendar, Trash2, ArrowLeft } from 'lucide-react'
 
@@ -15,8 +13,7 @@ export function TransactionsPage({ onClose }: TransactionsPageProps) {
 
   async function handleDelete(txId: string) {
     if (!confirm('Are you sure you want to delete this fee record?')) return
-    await db.financialTransactions.delete(txId)
-    await supabase.from('financial_transactions').delete().eq('id', txId)
+    await softDeleteTransaction(txId)
   }
 
   function getVenueName(id?: string) {

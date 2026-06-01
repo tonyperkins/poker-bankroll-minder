@@ -1,29 +1,70 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '@/lib/db'
-import { supabase } from '@/lib/supabase'
+import { db, type LocalCashSession, type LocalSession } from '@/lib/db'
+import { scheduleSync } from '@/lib/sync'
 import { useAuth } from '@/lib/auth'
-import type { CashSession, BuyIn, SessionExpense } from '@/types'
+import type { BuyIn, CashSession, SessionExpense } from '@/types'
 
 function generateId() { return crypto.randomUUID() }
+function now() { return new Date().toISOString() }
 
-export function useCashSessions() {
+// ---------------------------------------------------------------------------
+// Reads (live queries over Dexie). All exclude soft-deleted rows.
+// ---------------------------------------------------------------------------
+
+function byUser<T extends LocalSession>(rows: T[], userId: string): T[] {
+  return rows.filter((s) => s.userId === userId && !s.deletedAt)
+}
+
+export function useCashSessions(): LocalCashSession[] {
   const { user } = useAuth()
   return useLiveQuery(
-    () => user
-      ? db.cashSessions.where('userId').equals(user.id).reverse().sortBy('startedAt')
-      : [],
+    async () => {
+      if (!user) return []
+      const all = await db.sessions.where('userId').equals(user.id).toArray()
+      return byUser(all, user.id)
+        .filter((s): s is LocalCashSession => s.kind === 'cash')
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    },
     [user?.id]
   ) ?? []
 }
 
-export function useOpenCashSession() {
+export function useOpenCashSession(): LocalCashSession | undefined {
   const { user } = useAuth()
   return useLiveQuery(
-    () => user
-      ? db.cashSessions.where('userId').equals(user.id).filter(s => !s.endedAt).first()
-      : undefined,
+    async () => {
+      if (!user) return undefined
+      const all = await db.sessions.where('userId').equals(user.id).toArray()
+      return byUser(all, user.id).find(
+        (s): s is LocalCashSession => s.kind === 'cash' && !s.endedAt
+      )
+    },
     [user?.id]
   )
+}
+
+// ---------------------------------------------------------------------------
+// Writes — Dexie is the source of truth. Every mutation bumps `updatedAt`,
+// marks `_dirty`, and schedules a background push. Never awaits the network.
+// ---------------------------------------------------------------------------
+
+async function persist(session: LocalSession): Promise<void> {
+  await db.sessions.put(session)
+  scheduleSync()
+}
+
+async function mutateCash(
+  sessionId: string,
+  fn: (s: LocalCashSession) => LocalCashSession
+): Promise<void> {
+  const session = await db.sessions.get(sessionId)
+  if (!session || session.kind !== 'cash') return
+  const updated: LocalCashSession = {
+    ...fn(session as LocalCashSession),
+    updatedAt: now(),
+    _dirty: true,
+  }
+  await persist(updated)
 }
 
 export async function startCashSession(
@@ -32,120 +73,150 @@ export async function startCashSession(
   gameConfigId: string,
   initialBuyIn: number
 ): Promise<string> {
-  const now = new Date().toISOString()
+  const ts = now()
   const id = generateId()
-  const session: CashSession & { _syncStatus: 'pending' } = {
+  const session: LocalCashSession = {
     id,
     userId,
-    type: 'cash',
+    kind: 'cash',
     venueId,
     gameConfigId,
-    startedAt: now,
+    startedAt: ts,
     endedAt: undefined,
-    buyIns: [{ amount: initialBuyIn, occurredAt: now }],
+    buyIns: [{ id: generateId(), amount: initialBuyIn, occurredAt: ts }],
     expenses: [],
-    createdAt: now,
-    updatedAt: now,
-    _syncStatus: 'pending',
+    createdAt: ts,
+    updatedAt: ts,
+    _dirty: true,
   }
-
-  await db.cashSessions.put(session)
-  await syncCashSession(session)
+  await persist(session)
   return id
 }
 
 export async function addBuyIn(sessionId: string, amount: number): Promise<void> {
-  const session = await db.cashSessions.get(sessionId)
-  if (!session) return
-  const buyIn: BuyIn = { amount, occurredAt: new Date().toISOString() }
-  const updated = { ...session, buyIns: [...session.buyIns, buyIn], updatedAt: new Date().toISOString(), _syncStatus: 'pending' as const }
-  await db.cashSessions.put(updated)
-  await syncCashSession(updated)
-}
-
-export async function addExpense(sessionId: string, expense: Omit<SessionExpense, 'id'>): Promise<void> {
-  const session = await db.cashSessions.get(sessionId)
-  if (!session) return
-  const newExpense: SessionExpense = { ...expense, id: generateId() }
-  const updated = { ...session, expenses: [...session.expenses, newExpense], updatedAt: new Date().toISOString(), _syncStatus: 'pending' as const }
-  await db.cashSessions.put(updated)
-  await syncCashSession(updated)
-}
-
-export async function closeCashSession(sessionId: string, cashOut: number, notes?: string): Promise<void> {
-  const session = await db.cashSessions.get(sessionId)
-  if (!session) return
-  const updated = {
-    ...session,
-    cashOut,
-    notes: notes || undefined,
-    endedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    _syncStatus: 'pending' as const,
-  }
-  await db.cashSessions.put(updated)
-  await syncCashSession(updated)
+  const buyIn: BuyIn = { id: generateId(), amount, occurredAt: now() }
+  await mutateCash(sessionId, (s) => ({ ...s, buyIns: [...s.buyIns, buyIn] }))
 }
 
 export async function removeBuyIn(sessionId: string, index: number): Promise<void> {
-  const session = await db.cashSessions.get(sessionId)
-  if (!session) return
-  const buyIns = session.buyIns.filter((_, i) => i !== index)
-  const updated = { ...session, buyIns, updatedAt: new Date().toISOString(), _syncStatus: 'pending' as const }
-  await db.cashSessions.put(updated)
-  await syncCashSession(updated)
+  await mutateCash(sessionId, (s) => ({ ...s, buyIns: s.buyIns.filter((_, i) => i !== index) }))
 }
 
 export async function updateBuyIn(sessionId: string, index: number, amount: number): Promise<void> {
-  const session = await db.cashSessions.get(sessionId)
+  await mutateCash(sessionId, (s) => ({
+    ...s,
+    buyIns: s.buyIns.map((b, i) => (i === index ? { ...b, amount } : b)),
+  }))
+}
+
+export async function closeCashSession(
+  sessionId: string,
+  cashOut: number,
+  notes?: string
+): Promise<void> {
+  await mutateCash(sessionId, (s) => ({
+    ...s,
+    cashOut,
+    notes: notes || undefined,
+    endedAt: s.endedAt ?? now(),
+  }))
+}
+
+export async function updateSessionTimes(
+  sessionId: string,
+  startedAt: string,
+  endedAt: string
+): Promise<void> {
+  const session = await db.sessions.get(sessionId)
   if (!session) return
-  const buyIns = session.buyIns.map((b, i) => i === index ? { ...b, amount } : b)
-  const updated = { ...session, buyIns, updatedAt: new Date().toISOString(), _syncStatus: 'pending' as const }
-  await db.cashSessions.put(updated)
-  await syncCashSession(updated)
+  await persist({ ...session, startedAt, endedAt: endedAt || undefined, updatedAt: now(), _dirty: true })
 }
 
-export async function updateSessionTimes(sessionId: string, startedAt: string, endedAt: string): Promise<void> {
-  const session = await db.cashSessions.get(sessionId)
+// -- Expenses (shared by cash & tournament) ----------------------------------
+
+export async function addExpense(
+  sessionId: string,
+  expense: Omit<SessionExpense, 'id'>
+): Promise<void> {
+  const session = await db.sessions.get(sessionId)
   if (!session) return
-  const updated = { ...session, startedAt, endedAt, updatedAt: new Date().toISOString(), _syncStatus: 'pending' as const }
-  await db.cashSessions.put(updated)
-  await syncCashSession(updated)
+  const newExpense: SessionExpense = { ...expense, id: generateId() }
+  await persist({
+    ...session,
+    expenses: [...session.expenses, newExpense],
+    updatedAt: now(),
+    _dirty: true,
+  })
 }
 
-async function syncCashSession(session: CashSession): Promise<void> {
-  const { error: sessionError } = await supabase.from('sessions').upsert({
-    id: session.id,
-    user_id: session.userId,
-    session_type: 'cash',
-    venue_id: session.venueId,
-    game_config_id: session.gameConfigId,
-    started_at: session.startedAt,
-    ended_at: session.endedAt ?? null,
-    notes: session.notes ?? null,
-    created_at: session.createdAt,
-    updated_at: session.updatedAt,
+export async function updateExpenseAmount(
+  sessionId: string,
+  expenseId: string,
+  amount: number
+): Promise<void> {
+  const session = await db.sessions.get(sessionId)
+  if (!session) return
+  await persist({
+    ...session,
+    expenses: session.expenses.map((e) => (e.id === expenseId ? { ...e, amount } : e)),
+    updatedAt: now(),
+    _dirty: true,
   })
-  if (sessionError) { await db.cashSessions.update(session.id, { _syncStatus: 'error' } as any); return }
-
-  await supabase.from('cash_session_details').upsert({
-    session_id: session.id,
-    cash_out: session.cashOut ?? null,
-  })
-
-  if (session.buyIns.length > 0) {
-    await supabase.from('buy_ins').delete().eq('session_id', session.id)
-    await supabase.from('buy_ins').insert(
-      session.buyIns.map(b => ({ id: generateId(), session_id: session.id, amount: b.amount, occurred_at: b.occurredAt }))
-    )
-  }
-
-  if (session.expenses.length > 0) {
-    await supabase.from('session_expenses').delete().eq('session_id', session.id)
-    await supabase.from('session_expenses').insert(
-      session.expenses.map(e => ({ id: e.id, session_id: session.id, type: e.type, amount: e.amount, notes: e.notes ?? null }))
-    )
-  }
-
-  await db.cashSessions.update(session.id, { _syncStatus: 'synced' } as any)
 }
+
+export async function removeExpense(sessionId: string, expenseId: string): Promise<void> {
+  const session = await db.sessions.get(sessionId)
+  if (!session) return
+  await persist({
+    ...session,
+    expenses: session.expenses.filter((e) => e.id !== expenseId),
+    updatedAt: now(),
+    _dirty: true,
+  })
+}
+
+// -- Soft delete (spec §4.3) -------------------------------------------------
+
+export async function softDeleteSession(sessionId: string): Promise<void> {
+  const session = await db.sessions.get(sessionId)
+  if (!session) return
+  const ts = now()
+  await persist({ ...session, deletedAt: ts, updatedAt: ts, _dirty: true })
+}
+
+// -- Backfill a completed cash session in one shot (Log Completed flow) ------
+
+export async function logCompletedCashSession(input: {
+  userId: string
+  venueId: string
+  gameConfigId: string
+  buyIn: number
+  cashOut: number
+  startedAt: string
+  endedAt: string
+  notes?: string
+}): Promise<string> {
+  const ts = now()
+  const id = generateId()
+  const session: LocalCashSession = {
+    id,
+    userId: input.userId,
+    kind: 'cash',
+    venueId: input.venueId,
+    gameConfigId: input.gameConfigId,
+    startedAt: input.startedAt,
+    endedAt: input.endedAt,
+    buyIns: [{ id: generateId(), amount: input.buyIn, occurredAt: input.startedAt }],
+    cashOut: input.cashOut,
+    expenses: [],
+    notes: input.notes || undefined,
+    createdAt: ts,
+    updatedAt: ts,
+    _dirty: true,
+  }
+  await persist(session)
+  return id
+}
+
+// Re-export for callers that import the type from here.
+export type { CashSession }

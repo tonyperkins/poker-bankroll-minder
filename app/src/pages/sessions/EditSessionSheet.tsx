@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { X, Trash2, Check } from 'lucide-react'
-import { closeCashSession, addBuyIn, addExpense, removeBuyIn, updateBuyIn, updateSessionTimes } from '@/hooks/useSessions'
-import { db } from '@/lib/db'
-import { supabase } from '@/lib/supabase'
+import { closeCashSession, addBuyIn, addExpense, removeBuyIn, updateBuyIn, updateSessionTimes, updateExpenseAmount, removeExpense } from '@/hooks/useSessions'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { sessionDurationHours } from '@/types'
 import type { CashSession, ExpenseType, Session } from '@/types'
@@ -34,7 +32,7 @@ interface EditSessionSheetProps {
 
 export function EditSessionSheet({ session, venueName, gameLabel, onClose }: EditSessionSheetProps) {
   // If the session is a tournament, parse values safely
-  const isCash = session.type === 'cash'
+  const isCash = session.kind === 'cash'
   const cashSession = session as CashSession
 
   const duration = sessionDurationHours(session)
@@ -126,39 +124,13 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
     const amount = parseFloat(editingExpenseAmount)
     if (!amount || amount <= 0) return
     setSaving(true)
-    const updated = {
-      ...session,
-      expenses: session.expenses.map(e => e.id === expenseId ? { ...e, amount } : e),
-      updatedAt: new Date().toISOString(),
-      _syncStatus: 'pending' as const,
-    }
-    if (isCash) {
-      await db.cashSessions.put(updated as any)
-    } else {
-      await db.tournamentSessions.put(updated as any)
-    }
-    await supabase.from('session_expenses').update({ amount }).eq('id', expenseId)
-    const targetTable = isCash ? db.cashSessions : db.tournamentSessions
-    await (targetTable as any).update(session.id, { _syncStatus: 'synced' } as any)
+    await updateExpenseAmount(session.id, expenseId, amount)
     setEditingExpenseId(null)
     setSaving(false)
   }
 
   async function handleRemoveExpense(expenseId: string) {
-    const updated = {
-      ...session,
-      expenses: session.expenses.filter(e => e.id !== expenseId),
-      updatedAt: new Date().toISOString(),
-      _syncStatus: 'pending' as const,
-    }
-    if (isCash) {
-      await db.cashSessions.put(updated as any)
-    } else {
-      await db.tournamentSessions.put(updated as any)
-    }
-    await supabase.from('session_expenses').delete().eq('id', expenseId)
-    const targetTable = isCash ? db.cashSessions : db.tournamentSessions
-    await (targetTable as any).update(session.id, { _syncStatus: 'synced' } as any)
+    await removeExpense(session.id, expenseId)
   }
 
   return (

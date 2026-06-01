@@ -1,13 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
-import { supabase } from '@/lib/supabase'
+import { scheduleSync } from '@/lib/sync'
 import { useAuth } from '@/lib/auth'
 import type { Venue, VenueGroup } from '@/types'
+
+function now() { return new Date().toISOString() }
 
 export function useVenueGroups() {
   const { user } = useAuth()
   return useLiveQuery(
-    () => user ? db.venueGroups.where('userId').equals(user.id).filter(v => !v.isArchived).sortBy('name') : [],
+    async () => {
+      if (!user) return []
+      const all = await db.venueGroups.where('userId').equals(user.id).toArray()
+      return all.filter(v => !v.isArchived && !v.deletedAt).sort((a, b) => a.name.localeCompare(b.name))
+    },
     [user?.id]
   ) ?? []
 }
@@ -15,7 +21,11 @@ export function useVenueGroups() {
 export function useVenues() {
   const { user } = useAuth()
   return useLiveQuery(
-    () => user ? db.venues.where('userId').equals(user.id).filter(v => !v.isArchived).sortBy('name') : [],
+    async () => {
+      if (!user) return []
+      const all = await db.venues.where('userId').equals(user.id).toArray()
+      return all.filter(v => !v.isArchived && !v.deletedAt).sort((a, b) => a.name.localeCompare(b.name))
+    },
     [user?.id]
   ) ?? []
 }
@@ -23,56 +33,53 @@ export function useVenues() {
 export function useAllVenues() {
   const { user } = useAuth()
   return useLiveQuery(
-    () => user ? db.venues.where('userId').equals(user.id).sortBy('name') : [],
+    async () => {
+      if (!user) return []
+      const all = await db.venues.where('userId').equals(user.id).toArray()
+      return all.filter(v => !v.deletedAt).sort((a, b) => a.name.localeCompare(b.name))
+    },
     [user?.id]
   ) ?? []
 }
 
 export async function saveVenueGroup(data: Omit<VenueGroup, 'createdAt' | 'updatedAt'>) {
-  const now = new Date().toISOString()
-  const record = { ...data, createdAt: now, updatedAt: now, _syncStatus: 'pending' as const }
-  await db.venueGroups.put(record)
-
-  const { error } = await supabase.from('venue_groups').upsert({
-    id: data.id,
-    user_id: data.userId,
-    name: data.name,
-    notes: data.notes,
-    is_archived: data.isArchived,
-    created_at: now,
-    updated_at: now,
+  const existing = await db.venueGroups.get(data.id)
+  const ts = now()
+  await db.venueGroups.put({
+    ...data,
+    createdAt: existing?.createdAt ?? ts,
+    updatedAt: ts,
+    _dirty: true,
   })
-  if (!error) await db.venueGroups.update(data.id, { _syncStatus: 'synced' } as any)
+  scheduleSync()
 }
 
 export async function saveVenue(data: Omit<Venue, 'createdAt' | 'updatedAt'>) {
-  const now = new Date().toISOString()
-  const record = { ...data, createdAt: now, updatedAt: now, _syncStatus: 'pending' as const }
-  await db.venues.put(record)
-
-  const { error } = await supabase.from('venues').upsert({
-    id: data.id,
-    user_id: data.userId,
-    venue_group_id: data.venueGroupId ?? null,
-    name: data.name,
-    address: data.address ?? null,
-    phone: data.phone ?? null,
-    currency: data.currency,
-    current_hourly_rate: data.currentHourlyRate ?? null,
-    notes: data.notes ?? null,
-    is_archived: data.isArchived,
-    created_at: now,
-    updated_at: now,
+  const existing = await db.venues.get(data.id)
+  const ts = now()
+  await db.venues.put({
+    ...data,
+    createdAt: existing?.createdAt ?? ts,
+    updatedAt: ts,
+    _dirty: true,
   })
-  if (!error) await db.venues.update(data.id, { _syncStatus: 'synced' } as any)
+  scheduleSync()
 }
 
 export async function archiveVenue(id: string) {
-  await db.venues.update(id, { isArchived: true, _syncStatus: 'pending' } as any)
-  await supabase.from('venues').update({ is_archived: true }).eq('id', id)
+  await db.venues.where('id').equals(id).modify(v => {
+    v.isArchived = true
+    v.updatedAt = now()
+    v._dirty = true
+  })
+  scheduleSync()
 }
 
 export async function archiveVenueGroup(id: string) {
-  await db.venueGroups.update(id, { isArchived: true, _syncStatus: 'pending' } as any)
-  await supabase.from('venue_groups').update({ is_archived: true }).eq('id', id)
+  await db.venueGroups.where('id').equals(id).modify(g => {
+    g.isArchived = true
+    g.updatedAt = now()
+    g._dirty = true
+  })
+  scheduleSync()
 }

@@ -13,7 +13,7 @@ import { AddSessionFAB } from '@/pages/sessions/AddSessionFAB'
 import { NewSessionSheet } from '@/pages/sessions/NewSessionSheet'
 import { NewPlayedSessionSheet } from '@/pages/sessions/NewPlayedSessionSheet'
 import { db } from '@/lib/db'
-import { supabase } from '@/lib/supabase'
+import { saveTransaction } from '@/hooks/useTransactions'
 import { X, DollarSign } from 'lucide-react'
 
 export interface QuickRecordFeeModalProps {
@@ -57,42 +57,17 @@ function QuickRecordFeeModal({ type, onClose }: QuickRecordFeeModalProps) {
 
     setSaving(true)
     const occurredAt = new Date(date + 'T12:00:00').toISOString() // Noon default to avoid timezone shift
-    const baseTx = {
-      id: crypto.randomUUID(),
-      userId: user.id,
-      type,
-      venueId: venueId || undefined,
-      occurredAt,
-      notes: notes || undefined,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      _syncStatus: 'pending' as const,
-    }
 
     try {
-      if (type === 'time_purchase') {
-        await db.financialTransactions.put({ ...baseTx, amount: parsedAmount } as any)
-        supabase.from('financial_transactions').upsert({
-          id: baseTx.id,
-          user_id: user.id,
-          tx_type: 'time_purchase',
-          occurred_at: baseTx.occurredAt,
-          venue_id: venueId || null,
-          notes: notes || null,
-          amount: parsedAmount,
-        }).then(() => db.financialTransactions.update(baseTx.id, { _syncStatus: 'synced' }))
-      } else {
-        await db.financialTransactions.put({ ...baseTx, amount: parsedAmount } as any)
-        supabase.from('financial_transactions').upsert({
-          id: baseTx.id,
-          user_id: user.id,
-          tx_type: 'membership',
-          occurred_at: baseTx.occurredAt,
-          venue_id: venueId || null,
-          notes: notes || null,
-          amount: parsedAmount,
-        }).then(() => db.financialTransactions.update(baseTx.id, { _syncStatus: 'synced' }))
-      }
+      await saveTransaction({
+        id: crypto.randomUUID(),
+        userId: user.id,
+        type,
+        amount: parsedAmount,
+        venueId: venueId || undefined,
+        occurredAt,
+        notes: notes || undefined,
+      })
       onClose()
     } catch (err) {
       console.error(err)
