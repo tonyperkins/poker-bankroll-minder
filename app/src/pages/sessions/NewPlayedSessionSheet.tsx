@@ -77,8 +77,8 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
         })
       }
       onClose()
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong')
     } finally {
       setSaving(false)
     }

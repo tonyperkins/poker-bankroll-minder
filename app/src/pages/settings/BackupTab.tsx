@@ -36,8 +36,8 @@ export function BackupTab() {
         if (result.errors.length > 0) {
           setError(`Import completed with errors:\n${result.errors.slice(0, 5).join('\n')}${result.errors.length > 5 ? `\n...and ${result.errors.length - 5} more errors` : ''}`)
         }
-      } catch (err: any) {
-        setError(err.message || 'Failed to read/parse CSV file.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to read/parse CSV file.')
       } finally {
         setImporting(false)
         // Reset file input
@@ -64,8 +64,8 @@ export function BackupTab() {
       link.click()
       document.body.removeChild(link)
       setSuccess('Data exported successfully!')
-    } catch (err: any) {
-      setError(err.message || 'Failed to export CSV.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export CSV.')
     } finally {
       setExporting(false)
     }
@@ -101,8 +101,8 @@ export function BackupTab() {
       setSuccess('All local and cloud session data has been securely deleted.')
       setShowClearConfirm(false)
       setTypedConfirm('')
-    } catch (err: any) {
-      setError(err.message || 'Failed to clear all data.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear all data.')
     } finally {
       setClearing(false)
     }
