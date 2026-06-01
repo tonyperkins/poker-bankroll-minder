@@ -8,6 +8,7 @@ app/.env
 app/node_modules
 app/dist
 app/dist-ssr
+app/dev-dist
 
 # Logs
 logs

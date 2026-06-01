@@ -15,6 +15,7 @@ import { NewPlayedSessionSheet } from '@/pages/sessions/NewPlayedSessionSheet'
 import { db } from '@/lib/db'
 import { saveTransaction } from '@/hooks/useTransactions'
 import { parseCents } from '@/lib/money'
+import { PWAUpdatePrompt } from '@/components/PWAUpdatePrompt'
 import { X, DollarSign } from 'lucide-react'
 
 export interface QuickRecordFeeModalProps {
@@ -254,6 +255,8 @@ function App() {
       )}
 
       <BottomNav active={tab} onChange={setTab} />
+
+      <PWAUpdatePrompt />
     </div>
   )
 }
