@@ -15,3 +15,17 @@ export function useTournamentSessions(): LocalTournamentSession[] {
     [user?.id]
   ) ?? []
 }
+
+export function useOpenTournamentSession(): LocalTournamentSession | undefined {
+  const { user } = useAuth()
+  return useLiveQuery(
+    async () => {
+      if (!user) return undefined
+      const all = await db.sessions.where('userId').equals(user.id).toArray()
+      return all.find(
+        (s): s is LocalTournamentSession => s.kind === 'tournament' && !s.endedAt && !s.deletedAt
+      )
+    },
+    [user?.id]
+  )
+}

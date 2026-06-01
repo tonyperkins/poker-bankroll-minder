@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type LocalCashSession, type LocalSession } from '@/lib/db'
+import { db, type LocalCashSession, type LocalTournamentSession, type LocalSession } from '@/lib/db'
 import { scheduleSync } from '@/lib/sync'
 import { useAuth } from '@/lib/auth'
-import type { BuyIn, CashSession, SessionExpense } from '@/types'
+import type { BuyIn, CashSession, SessionExpense, TournamentEntry, TournamentEntryType } from '@/types'
 
 function generateId() { return crypto.randomUUID() }
 function now() { return new Date().toISOString() }
@@ -173,6 +173,122 @@ export async function removeExpense(sessionId: string, expenseId: string): Promi
     updatedAt: now(),
     _dirty: true,
   })
+}
+
+// ---------------------------------------------------------------------------
+// Tournament writes (mirror the cash helpers). Entries are the tournament
+// analogue of buy-ins: an `initial` entry plus optional reentry/rebuy/addon.
+// ---------------------------------------------------------------------------
+
+async function mutateTournament(
+  sessionId: string,
+  fn: (s: LocalTournamentSession) => LocalTournamentSession
+): Promise<void> {
+  const session = await db.sessions.get(sessionId)
+  if (!session || session.kind !== 'tournament') return
+  const updated: LocalTournamentSession = {
+    ...fn(session as LocalTournamentSession),
+    updatedAt: now(),
+    _dirty: true,
+  }
+  await persist(updated)
+}
+
+export async function startTournamentSession(
+  userId: string,
+  venueId: string,
+  gameConfigId: string,
+  initialEntry: number,
+  tournamentName?: string
+): Promise<string> {
+  const ts = now()
+  const id = generateId()
+  const session: LocalTournamentSession = {
+    id,
+    userId,
+    kind: 'tournament',
+    venueId,
+    gameConfigId,
+    startedAt: ts,
+    endedAt: undefined,
+    tournamentName: tournamentName || undefined,
+    entries: [{ id: generateId(), type: 'initial', amount: initialEntry, occurredAt: ts }],
+    expenses: [],
+    createdAt: ts,
+    updatedAt: ts,
+    _dirty: true,
+  }
+  await persist(session)
+  return id
+}
+
+export async function addEntry(
+  sessionId: string,
+  type: TournamentEntryType,
+  amount: number
+): Promise<void> {
+  const entry: TournamentEntry = { id: generateId(), type, amount, occurredAt: now() }
+  await mutateTournament(sessionId, (s) => ({ ...s, entries: [...s.entries, entry] }))
+}
+
+export async function removeEntry(sessionId: string, index: number): Promise<void> {
+  await mutateTournament(sessionId, (s) => ({ ...s, entries: s.entries.filter((_, i) => i !== index) }))
+}
+
+export async function updateEntry(sessionId: string, index: number, amount: number): Promise<void> {
+  await mutateTournament(sessionId, (s) => ({
+    ...s,
+    entries: s.entries.map((e, i) => (i === index ? { ...e, amount } : e)),
+  }))
+}
+
+export async function closeTournament(
+  sessionId: string,
+  payoutAmount: number,
+  place?: number,
+  notes?: string
+): Promise<void> {
+  await mutateTournament(sessionId, (s) => ({
+    ...s,
+    payout: { amount: payoutAmount, place },
+    notes: notes || undefined,
+    endedAt: s.endedAt ?? now(),
+  }))
+}
+
+export async function logCompletedTournament(input: {
+  userId: string
+  venueId: string
+  gameConfigId: string
+  buyIn: number
+  payout: number
+  place?: number
+  startedAt: string
+  endedAt: string
+  tournamentName?: string
+  notes?: string
+}): Promise<string> {
+  const ts = now()
+  const id = generateId()
+  const session: LocalTournamentSession = {
+    id,
+    userId: input.userId,
+    kind: 'tournament',
+    venueId: input.venueId,
+    gameConfigId: input.gameConfigId,
+    startedAt: input.startedAt,
+    endedAt: input.endedAt,
+    tournamentName: input.tournamentName || undefined,
+    entries: [{ id: generateId(), type: 'initial', amount: input.buyIn, occurredAt: input.startedAt }],
+    payout: { amount: input.payout, place: input.place },
+    expenses: [],
+    notes: input.notes || undefined,
+    createdAt: ts,
+    updatedAt: ts,
+    _dirty: true,
+  }
+  await persist(session)
+  return id
 }
 
 // -- Soft delete (spec §4.3) -------------------------------------------------
