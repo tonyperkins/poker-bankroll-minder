@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Plus, ChevronRight, Archive } from 'lucide-react'
 import { useVenues, useVenueGroups, saveVenue, saveVenueGroup, archiveVenue, archiveVenueGroup } from '@/hooks/useVenues'
 import { useAuth } from '@/lib/auth'
-import { cn } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
+import { parseCents, centsToInput } from '@/lib/money'
 import type { Venue, VenueGroup } from '@/types'
 
 function generateId() {
@@ -77,7 +78,7 @@ function VenueForm({ initial, userId, venueGroups, onSave, onCancel }: VenueForm
   const [name, setName] = useState(initial?.name ?? '')
   const [address, setAddress] = useState(initial?.address ?? '')
   const [phone, setPhone] = useState(initial?.phone ?? '')
-  const [hourlyRate, setHourlyRate] = useState(initial?.currentHourlyRate?.toString() ?? '')
+  const [hourlyRate, setHourlyRate] = useState(centsToInput(initial?.currentHourlyRate))
   const [venueGroupId, setVenueGroupId] = useState(initial?.venueGroupId ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [saving, setSaving] = useState(false)
@@ -91,7 +92,7 @@ function VenueForm({ initial, userId, venueGroups, onSave, onCancel }: VenueForm
       name: name.trim(),
       address: address.trim() || undefined,
       phone: phone.trim() || undefined,
-      currentHourlyRate: hourlyRate ? parseFloat(hourlyRate) : undefined,
+      currentHourlyRate: hourlyRate ? (parseCents(hourlyRate) ?? undefined) : undefined,
       venueGroupId: venueGroupId || undefined,
       notes: notes.trim() || undefined,
       currency: 'USD',
@@ -213,7 +214,7 @@ export function VenuesTab() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{v.name}</p>
                   {v.currentHourlyRate && (
-                    <p className="text-xs text-[var(--color-text-muted)]">${v.currentHourlyRate}/hr</p>
+                    <p className="text-xs text-[var(--color-text-muted)]">{formatCurrency(v.currentHourlyRate)}/hr</p>
                   )}
                 </div>
                 <button onClick={() => setForm({ type: 'editVenue', venue: v })} className="icon-btn"><ChevronRight size={16} /></button>

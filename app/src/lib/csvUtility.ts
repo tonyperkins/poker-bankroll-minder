@@ -1,5 +1,6 @@
 import { db } from './db'
 import { scheduleSync } from './sync'
+import { toCents, toDollars } from './money'
 import type { SessionExpense } from '@/types'
 import type {
   LocalVenue,
@@ -147,9 +148,10 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       const startedAt = new Date(cols[idxStartDate]).toISOString()
       const endedAt = cols[idxEndDate] ? new Date(cols[idxEndDate]).toISOString() : new Date().toISOString()
 
-      const buyInVal = parseFloat(cols[idxBuyin]) || 0
-      const cashOutVal = parseFloat(cols[idxCashedOut]) || 0
-      const expenseVal = parseFloat(cols[idxExpenses]) || 0
+      // CSV amounts are in dollars; store as integer cents.
+      const buyInVal = toCents(parseFloat(cols[idxBuyin]) || 0)
+      const cashOutVal = toCents(parseFloat(cols[idxCashedOut]) || 0)
+      const expenseVal = toCents(parseFloat(cols[idxExpenses]) || 0)
       const notesVal = cols[idxNotes] || ''
 
       const rawExpenses: SessionExpense[] = expenseVal > 0
@@ -243,10 +245,11 @@ export async function exportSessionsCSV(): Promise<string> {
     const config = configMap.get(s.gameConfigId)
     const venueName = venueMap.get(s.venueId) || ''
 
-    const buyInTotal = s.buyIns.reduce((sum: number, b) => sum + b.amount, 0)
-    const cashedOut = s.cashOut ?? 0
+    // Stored amounts are integer cents; export in dollars.
+    const buyInTotal = toDollars(s.buyIns.reduce((sum: number, b) => sum + b.amount, 0))
+    const cashedOut = toDollars(s.cashOut ?? 0)
     const profit = cashedOut - buyInTotal
-    const expenseTotal = s.expenses.reduce((sum: number, e) => sum + e.amount, 0)
+    const expenseTotal = toDollars(s.expenses.reduce((sum: number, e) => sum + e.amount, 0))
 
     const started = new Date(s.startedAt)
     const ended = s.endedAt ? new Date(s.endedAt) : new Date()

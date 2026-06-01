@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { X, Trash2, Check } from 'lucide-react'
 import { closeCashSession, addBuyIn, addExpense, removeBuyIn, updateBuyIn, updateSessionTimes, updateExpenseAmount, removeExpense } from '@/hooks/useSessions'
 import { formatCurrency, formatDuration } from '@/lib/utils'
+import { parseCents, centsToInput } from '@/lib/money'
 import { sessionDurationHours } from '@/types'
 import type { CashSession, ExpenseType, Session } from '@/types'
 import { cn } from '@/lib/utils'
@@ -44,7 +45,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
   const cashOutVal = isCash ? cashSession.cashOut : (session as any).payout?.amount
   const profit = cashOutVal !== undefined ? cashOutVal - totalBuyIns : null
 
-  const [cashOut, setCashOut] = useState(cashOutVal?.toString() ?? '')
+  const [cashOut, setCashOut] = useState(centsToInput(cashOutVal))
   const [notes, setNotes] = useState(session.notes ?? '')
   const [saving, setSaving] = useState(false)
 
@@ -69,8 +70,8 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
-    const amount = parseFloat(cashOut)
-    if (isNaN(amount) || amount < 0) return
+    const amount = parseCents(cashOut)
+    if (amount === null || amount < 0) return
     setSaving(true)
     if (editingTime) {
       await updateSessionTimes(session.id, fromDatetimeLocal(startedAt), endedAt ? fromDatetimeLocal(endedAt) : session.endedAt ?? '')
@@ -90,7 +91,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
 
   async function handleAddBuyIn(e: React.FormEvent) {
     e.preventDefault()
-    const amount = parseFloat(buyInAmount)
+    const amount = parseCents(buyInAmount)
     if (!amount || amount <= 0) return
     setSaving(true)
     await addBuyIn(session.id, amount)
@@ -100,7 +101,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
   }
 
   async function handleUpdateBuyIn(index: number) {
-    const amount = parseFloat(editingBuyInValue)
+    const amount = parseCents(editingBuyInValue)
     if (!amount || amount <= 0) return
     setSaving(true)
     await updateBuyIn(session.id, index, amount)
@@ -110,7 +111,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
 
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault()
-    const amount = parseFloat(expenseAmount)
+    const amount = parseCents(expenseAmount)
     if (!amount || amount <= 0) return
     setSaving(true)
     await addExpense(session.id, { type: expenseType, amount, notes: expenseNotes || undefined })
@@ -121,7 +122,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
   }
 
   async function handleUpdateExpenseAmount(expenseId: string) {
-    const amount = parseFloat(editingExpenseAmount)
+    const amount = parseCents(editingExpenseAmount)
     if (!amount || amount <= 0) return
     setSaving(true)
     await updateExpenseAmount(session.id, expenseId, amount)
@@ -244,7 +245,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                   ) : (
                     <button
                       className="flex w-full items-center justify-between"
-                      onClick={() => { setEditingBuyInIndex(i); setEditingBuyInValue(b.amount.toString()) }}
+                      onClick={() => { setEditingBuyInIndex(i); setEditingBuyInValue(centsToInput(b.amount)) }}
                     >
                       <span>{formatCurrency(b.amount)}</span>
                       <span className="text-xs text-[var(--color-text-muted)]">tap to edit</span>
@@ -315,7 +316,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                   ) : (
                     <button
                       className="flex w-full items-center justify-between"
-                      onClick={() => { setEditingExpenseId(e.id); setEditingExpenseAmount(e.amount.toString()) }}
+                      onClick={() => { setEditingExpenseId(e.id); setEditingExpenseAmount(centsToInput(e.amount)) }}
                     >
                       <span className="capitalize text-[var(--color-text-muted)]">{e.type.replace('_', ' ')}</span>
                       <div className="flex items-center gap-2">

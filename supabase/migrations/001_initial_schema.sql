@@ -12,7 +12,10 @@
 --  * Soft deletes via `deleted_at` everywhere; rows are never hard-deleted in
 --    normal operation.
 --  * RLS on every table: a user only ever sees/writes their own rows.
---  * `stakes` is JSONB (number[]). Money is numeric.
+--  * Money is stored as integer minor units (cents) in `bigint` columns and in
+--    the JSONB amount fields — never float-accumulates (spec §12). Exception:
+--    `stakes` (JSONB number[]) stays in dollars; it's config shown directly and
+--    never summed.
 -- ============================================================
 
 -- ============================================================
@@ -42,7 +45,7 @@ create table venue (
   address             text,
   phone               text,
   currency            text not null default 'USD',
-  current_hourly_rate numeric(10,2),
+  current_hourly_rate bigint,                  -- cents
   notes               text,
   is_archived         boolean not null default false,
   created_at          timestamptz not null,
@@ -75,7 +78,7 @@ create table financial_transaction (
   id             uuid primary key,
   user_id        uuid not null references auth.users(id) on delete cascade,
   type           text not null,             -- membership | time_purchase
-  amount         numeric(10,2) not null,
+  amount         bigint not null,           -- cents
   venue_id       uuid references venue(id) on delete set null,
   venue_group_id uuid references venue_group(id) on delete set null,
   occurred_at    timestamptz not null,
@@ -102,8 +105,8 @@ create table session (
   expenses        jsonb not null default '[]',   -- SessionExpense[]
   notes           text,
   -- cash:
-  buy_ins         jsonb,                    -- BuyIn[]
-  cash_out        numeric(10,2),
+  buy_ins         jsonb,                    -- BuyIn[] (amounts in cents)
+  cash_out        bigint,                   -- cents
   -- tournament:
   tournament_name text,
   entries         jsonb,                    -- TournamentEntry[]

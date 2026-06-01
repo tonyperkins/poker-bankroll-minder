@@ -14,6 +14,7 @@ import { NewSessionSheet } from '@/pages/sessions/NewSessionSheet'
 import { NewPlayedSessionSheet } from '@/pages/sessions/NewPlayedSessionSheet'
 import { db } from '@/lib/db'
 import { saveTransaction } from '@/hooks/useTransactions'
+import { parseCents } from '@/lib/money'
 import { X, DollarSign } from 'lucide-react'
 
 export interface QuickRecordFeeModalProps {
@@ -52,8 +53,8 @@ function QuickRecordFeeModal({ type, onClose }: QuickRecordFeeModalProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!user) return
-    const parsedAmount = parseFloat(amount)
-    if (isNaN(parsedAmount) || parsedAmount <= 0) return
+    const parsedAmount = parseCents(amount)
+    if (parsedAmount === null || parsedAmount <= 0) return
 
     setSaving(true)
     const occurredAt = new Date(date + 'T12:00:00').toISOString() // Noon default to avoid timezone shift

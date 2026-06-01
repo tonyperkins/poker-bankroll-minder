@@ -5,6 +5,7 @@ import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { startCashSession } from '@/hooks/useSessions'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
+import { parseCents } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
 interface NewSessionSheetProps {
@@ -34,7 +35,7 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
   async function handleStart(e: React.FormEvent) {
     e.preventDefault()
     if (!user) return
-    const amount = parseFloat(buyIn)
+    const amount = parseCents(buyIn)
     if (!venueId) { setError('Select a venue'); return }
     if (!gameConfigId) { setError('Select a game'); return }
     if (!amount || amount <= 0) { setError('Enter a valid buy-in amount'); return }

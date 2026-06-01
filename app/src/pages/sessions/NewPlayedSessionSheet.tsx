@@ -5,6 +5,7 @@ import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { logCompletedCashSession } from '@/hooks/useSessions'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
+import { parseCents } from '@/lib/money'
 
 interface NewPlayedSessionSheetProps {
   onClose: () => void
@@ -32,13 +33,13 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!user) return
-    const initialBuyIn = parseFloat(buyIn)
-    const finalCashOut = parseFloat(cashOut)
-    
+    const initialBuyIn = parseCents(buyIn)
+    const finalCashOut = parseCents(cashOut)
+
     if (!venueId) { setError('Select a venue'); return }
     if (!gameConfigId) { setError('Select a game'); return }
     if (!initialBuyIn || initialBuyIn <= 0) { setError('Enter a valid buy-in amount'); return }
-    if (isNaN(finalCashOut) || finalCashOut < 0) { setError('Enter a valid cash-out amount'); return }
+    if (finalCashOut === null || finalCashOut < 0) { setError('Enter a valid cash-out amount'); return }
     if (!startedAt || !endedAt) { setError('Select start and end times'); return }
     if (new Date(endedAt) <= new Date(startedAt)) { setError('End time must be after start time'); return }
 
