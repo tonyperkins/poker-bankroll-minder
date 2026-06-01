@@ -19,6 +19,20 @@ export function useGameConfigs() {
   ) ?? []
 }
 
+// Includes archived configs (excludes soft-deleted) — used for labeling
+// historical sessions whose config may since have been archived.
+export function useAllGameConfigs() {
+  const { user } = useAuth()
+  return useLiveQuery(
+    async () => {
+      if (!user) return []
+      const all = await db.gameConfigs.where('userId').equals(user.id).toArray()
+      return all.filter(g => !g.deletedAt)
+    },
+    [user?.id]
+  ) ?? []
+}
+
 export function useGameConfigLabel(config: GameConfig): string {
   return deriveGameLabel(config)
 }

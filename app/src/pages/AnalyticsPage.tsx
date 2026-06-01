@@ -2,10 +2,23 @@ import { useState } from 'react'
 import { Menu, Filter } from 'lucide-react'
 import { useCashSessions, useOpenCashSession } from '@/hooks/useSessions'
 import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
-import { useGameConfigs } from '@/hooks/useGameConfigs'
+import { useAllGameConfigs } from '@/hooks/useGameConfigs'
+import { useAllVenues } from '@/hooks/useVenues'
 import { sessionProfit, sessionDurationHours } from '@/types'
+import type { GameConfig, Venue } from '@/types'
 import { formatCurrency } from '@/lib/utils'
+import {
+  winRate,
+  averageBuyIn,
+  bbPerHour,
+  tournamentROI,
+  tournamentITM,
+  profitByVenue,
+  profitByGameFamily,
+  profitByStake,
+} from '@/lib/analytics'
 import { AnalyticsFilterPanel, type FilterState } from './analytics/AnalyticsFilterPanel'
+import { ProfitBreakdownCard } from './analytics/ProfitBreakdownCard'
 import { ActiveSessionCard } from './sessions/ActiveSessionCard'
 import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
 import {
@@ -24,7 +37,8 @@ type FilterSegment = 'all' | 'tournament' | 'cashgame' | 'online'
 export function AnalyticsPage() {
   const [segment, setSegment] = useState<FilterSegment>('all')
   const [showFilters, setShowFilters] = useState(false)
-  const gameConfigs = useGameConfigs()
+  const gameConfigs = useAllGameConfigs()
+  const venues = useAllVenues()
 
   const [filters, setFilters] = useState<FilterState>({
     datePreset: 'all',
@@ -141,6 +155,27 @@ export function AnalyticsPage() {
   }, 0)
 
   const filteredHourlyRate = filteredHours > 0 ? filteredProfit / filteredHours : 0
+
+  // --- Analytics catalog (spec §10) over the filtered set --------------------
+  const configsById = new Map<string, GameConfig>(gameConfigs.map((c) => [c.id, c as GameConfig]))
+  const venuesById = new Map<string, Venue>(venues.map((v) => [v.id, v as Venue]))
+
+  const filteredWinRate = winRate(filteredSessions)
+  const filteredAvgBuyIn = averageBuyIn(filteredSessions)
+  const filteredBbPerHour = bbPerHour(filteredSessions, configsById)
+
+  const filteredTournaments = filteredSessions.filter((s) => s.kind === 'tournament')
+  const roi = tournamentROI(filteredSessions)
+  const itm = tournamentITM(filteredSessions)
+
+  const byVenue = profitByVenue(filteredSessions, venuesById)
+  const byGame = profitByGameFamily(filteredSessions, configsById)
+  const byStake = profitByStake(filteredSessions, configsById)
+
+  const fmtPct = (frac: number | null) => (frac === null ? '—' : `${(frac * 100).toFixed(0)}%`)
+  const fmtSignedPct = (frac: number | null) =>
+    frac === null ? '—' : `${frac >= 0 ? '+' : ''}${(frac * 100).toFixed(0)}%`
+  const fmtBb = (bb: number | null) => (bb === null ? '—' : `${bb >= 0 ? '+' : ''}${bb.toFixed(1)} BB/hr`)
 
   const hasActiveFilters = filters.datePreset !== 'all' || !!filters.venueId || !!filters.gameConfigId || !!filters.stakes
 
@@ -360,8 +395,58 @@ export function AnalyticsPage() {
               {filteredHours.toFixed(1)} hrs
             </p>
           </div>
+          <div>
+            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Win Rate</p>
+            <p className="text-sm font-extrabold mt-0.5 text-white">{fmtPct(filteredWinRate)}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Avg Buy-in</p>
+            <p className="text-sm font-extrabold mt-0.5 text-white">
+              {filteredAvgBuyIn === null ? '—' : formatCurrency(filteredAvgBuyIn)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">BB / Hour</p>
+            <p className={`text-sm font-extrabold mt-0.5 ${
+              filteredBbPerHour === null ? 'text-white' : filteredBbPerHour >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+            }`}>
+              {fmtBb(filteredBbPerHour)}
+            </p>
+          </div>
         </div>
       </div>
+
+      {/* Tournament metrics (shown when the filtered set has tournaments) */}
+      {filteredTournaments.length > 0 && (
+        <div className="rounded-2xl bg-[#1C1921] p-5 border border-white/5 shadow-md flex flex-col gap-4">
+          <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#71717A]">
+            TOURNAMENT METRICS
+          </p>
+          <div className="grid grid-cols-3 gap-2 text-left">
+            <div>
+              <p className="text-[10px] font-bold text-[#71717A] tracking-wide">ROI</p>
+              <p className={`text-sm font-extrabold mt-0.5 ${
+                roi === null ? 'text-white' : roi >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+              }`}>
+                {fmtSignedPct(roi)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-[#71717A] tracking-wide">ITM</p>
+              <p className="text-sm font-extrabold mt-0.5 text-white">{fmtPct(itm)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Tournaments</p>
+              <p className="text-sm font-extrabold mt-0.5 text-white">{filteredTournaments.length}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profit breakdowns (spec §10) */}
+      <ProfitBreakdownCard title="Profit by Venue" groups={byVenue} />
+      <ProfitBreakdownCard title="Profit by Game" groups={byGame} />
+      <ProfitBreakdownCard title="Profit by Stake" groups={byStake} />
     </div>
   )
 }
