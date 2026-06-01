@@ -1,6 +1,14 @@
 -- Run this ONLY in development to reset the schema before re-running 001_initial_schema.sql
 -- DO NOT run in production
 
+-- New single-table JSONB schema (spec §6)
+drop table if exists session cascade;
+drop table if exists financial_transaction cascade;
+drop table if exists game_config cascade;
+drop table if exists venue cascade;
+drop table if exists venue_group cascade;
+
+-- Legacy relational schema (pre-JSONB refactor) — drop if a stale deploy exists
 drop table if exists financial_transactions cascade;
 drop table if exists tournament_entries cascade;
 drop table if exists tournament_session_details cascade;

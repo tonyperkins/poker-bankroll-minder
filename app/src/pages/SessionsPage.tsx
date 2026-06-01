@@ -107,7 +107,7 @@ export function SessionsPage() {
   const filteredSessions = activeMonthSessions
     .filter(s => {
       if (venueFilter && s.venueId !== venueFilter) return false
-      if (typeFilter !== 'all' && s.type !== typeFilter) return false
+      if (typeFilter !== 'all' && s.kind !== typeFilter) return false
       return true
     })
     .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())

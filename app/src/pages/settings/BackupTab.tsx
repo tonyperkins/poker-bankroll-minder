@@ -79,21 +79,21 @@ export function BackupTab() {
 
     try {
       // 1. Clear local IndexedDB tables
-      await db.cashSessions.clear()
-      await db.tournamentSessions.clear()
+      await db.sessions.clear()
       await db.venues.clear()
       await db.gameConfigs.clear()
       await db.venueGroups.clear()
       await db.financialTransactions.clear()
 
-      // 2. Clear remote Supabase records matching current user
-      // Delete child associations first to prevent FK reference violations
-      await supabase.from('financial_transactions').delete().eq('user_id', user.id)
-      
-      const { error: err1 } = await supabase.from('sessions').delete().eq('user_id', user.id)
-      const { error: err2 } = await supabase.from('venues').delete().eq('user_id', user.id)
-      const { error: err3 } = await supabase.from('game_configs').delete().eq('user_id', user.id)
-      
+      // 2. Hard-delete remote records for this user (dev/admin wipe only — this
+      // is the one place we bypass soft deletes). Children cascade via FKs.
+      await supabase.from('financial_transaction').delete().eq('user_id', user.id)
+
+      const { error: err1 } = await supabase.from('session').delete().eq('user_id', user.id)
+      const { error: err2 } = await supabase.from('venue').delete().eq('user_id', user.id)
+      const { error: err3 } = await supabase.from('game_config').delete().eq('user_id', user.id)
+      await supabase.from('venue_group').delete().eq('user_id', user.id)
+
       if (err1 || err2 || err3) {
         throw new Error('Local database cleared, but failed to wipe remote server backup completely.')
       }

@@ -45,8 +45,8 @@ export function AnalyticsPage() {
   const filteredSessions = finishedSessions
     .filter(s => {
       // 1. Segment Tabs filter
-      if (segment === 'tournament') return s.type === 'tournament'
-      if (segment === 'cashgame') return s.type === 'cash'
+      if (segment === 'tournament') return s.kind === 'tournament'
+      if (segment === 'cashgame') return s.kind === 'cash'
       return true
     })
     .filter(s => {
@@ -121,7 +121,7 @@ export function AnalyticsPage() {
   const hourlyRate = totalHours > 0 ? lifetimeProfit / totalHours : 0
 
   const totalBuyIns = finishedSessions.reduce((sum, s) => {
-    const b = s.type === 'cash' 
+    const b = s.kind === 'cash'
       ? s.buyIns.reduce((acc, curr) => acc + curr.amount, 0)
       : s.entries.reduce((acc, curr) => acc + curr.amount, 0)
     return sum + b

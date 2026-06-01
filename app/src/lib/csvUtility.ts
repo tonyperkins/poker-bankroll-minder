@@ -1,7 +1,14 @@
 import { db } from './db'
-import { supabase } from './supabase'
+import { scheduleSync } from './sync'
 import type { SessionExpense } from '@/types'
-import type { LocalVenue, LocalGameConfig, LocalCashSession, LocalTournamentSession } from './db'
+import type {
+  LocalVenue,
+  LocalGameConfig,
+  LocalCashSession,
+  LocalTournamentSession,
+} from './db'
+
+function now() { return new Date().toISOString() }
 
 // Map CSV Game formats to gameFamily / bettingStructure
 function parseGameConfig(gameStr: string, blindsStr: string): { gameFamily: 'holdem' | 'omaha' | 'stud' | 'draw' | 'mixed'; bettingStructure: 'pot_limit' | 'fixed_limit' | 'no_limit' | 'spread_limit'; stakes: [number, number] } {
@@ -43,7 +50,7 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
   if (lines.length <= 1) return { imported: 0, errors: ['CSV file is empty'] }
 
   const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''))
-  
+
   // Find column indices
   const getIndex = (name: string) => headers.findIndex(h => h.toLowerCase() === name.toLowerCase())
   const idxGame = getIndex('Game')
@@ -64,20 +71,19 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
   let importedCount = 0
   const errors: string[] = []
 
-  // Pre-load or cache venues and game configs to speed up insertion and prevent duplication
+  // Pre-load venues and game configs to avoid duplicate inserts.
   const existingVenues = await db.venues.toArray()
   const existingConfigs = await db.gameConfigs.toArray()
 
   const venueCache = new Map<string, string>(existingVenues.map((v: LocalVenue) => [v.name.toLowerCase(), v.id]))
   const configCache = new Map<string, string>()
 
-  // Helper helper to generate config cache keys
   const configKey = (family: string, structure: string, sb: number, bb: number) => `${family}-${structure}-${sb}-${bb}`
   existingConfigs.forEach((c: LocalGameConfig) => {
     configCache.set(configKey(c.gameFamily, c.bettingStructure, c.stakes[0], c.stakes[1]), c.id)
   })
 
-  // Parse lines using a regex that correctly handles quoted strings with commas
+  // Regex that correctly handles quoted strings containing commas.
   const csvLineRegex = /,(?=(?:(?:[^"]*"){2})*[^"]*$)/
 
   for (let i = 1; i < lines.length; i++) {
@@ -96,7 +102,8 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       const rawLocation = cols[idxLocation]
       if (!rawLocation) continue
 
-      // Resolve Venue ID (get or create)
+      // Resolve Venue ID (get or create). New rows are written Dexie-only and
+      // marked dirty; the sync engine pushes them.
       let resolvedVenueId = venueCache.get(rawLocation.toLowerCase())
       if (!resolvedVenueId) {
         const newVenue: LocalVenue = {
@@ -105,20 +112,11 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
           name: rawLocation,
           currency: 'USD',
           isArchived: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          _syncStatus: 'pending'
+          createdAt: now(),
+          updatedAt: now(),
+          _dirty: true,
         }
         await db.venues.put(newVenue)
-        // Sync to Supabase in background
-        supabase.from('venues').upsert({
-          id: newVenue.id,
-          user_id: userId,
-          name: newVenue.name,
-          currency: 'USD',
-          is_archived: false
-        }).then()
-
         resolvedVenueId = newVenue.id
         venueCache.set(rawLocation.toLowerCase(), resolvedVenueId)
       }
@@ -127,7 +125,7 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       const { gameFamily, bettingStructure, stakes } = parseGameConfig(cols[idxGame] || '', cols[idxBlinds] || '')
       const key = configKey(gameFamily, bettingStructure, stakes[0], stakes[1])
       let resolvedConfigId = configCache.get(key)
-      
+
       if (!resolvedConfigId) {
         const newConfig: LocalGameConfig = {
           id: crypto.randomUUID(),
@@ -136,21 +134,11 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
           bettingStructure,
           stakes,
           isArchived: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          _syncStatus: 'pending'
+          createdAt: now(),
+          updatedAt: now(),
+          _dirty: true,
         }
         await db.gameConfigs.put(newConfig)
-        // Sync to Supabase in background
-        supabase.from('game_configs').upsert({
-          id: newConfig.id,
-          user_id: userId,
-          game_family: newConfig.gameFamily,
-          betting_structure: newConfig.bettingStructure,
-          stakes: newConfig.stakes,
-          is_archived: false
-        }).then()
-
         resolvedConfigId = newConfig.id
         configCache.set(key, resolvedConfigId)
       }
@@ -158,147 +146,71 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       // Parse dates and financial fields
       const startedAt = new Date(cols[idxStartDate]).toISOString()
       const endedAt = cols[idxEndDate] ? new Date(cols[idxEndDate]).toISOString() : new Date().toISOString()
-      
+
       const buyInVal = parseFloat(cols[idxBuyin]) || 0
       const cashOutVal = parseFloat(cols[idxCashedOut]) || 0
       const expenseVal = parseFloat(cols[idxExpenses]) || 0
       const notesVal = cols[idxNotes] || ''
 
-      const rawExpenses: SessionExpense[] = expenseVal > 0 ? [{ id: crypto.randomUUID(), type: 'other', amount: expenseVal }] : []
+      const rawExpenses: SessionExpense[] = expenseVal > 0
+        ? [{ id: crypto.randomUUID(), type: 'other', amount: expenseVal }]
+        : []
 
       if (isTournament) {
         const newTournSession: LocalTournamentSession = {
           id: crypto.randomUUID(),
           userId,
-          type: 'tournament',
+          kind: 'tournament',
           venueId: resolvedVenueId,
           gameConfigId: resolvedConfigId,
           startedAt,
           endedAt,
-          entries: [{ type: 'initial', amount: buyInVal, occurredAt: startedAt }],
+          entries: [{ id: crypto.randomUUID(), type: 'initial', amount: buyInVal, occurredAt: startedAt }],
           payout: { amount: cashOutVal },
           expenses: rawExpenses,
           notes: notesVal || undefined,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          _syncStatus: 'pending'
+          createdAt: now(),
+          updatedAt: now(),
+          _dirty: true,
         }
-
-        await db.tournamentSessions.put(newTournSession)
-
-        // Upload tournament session to Supabase
-        supabase.from('sessions').upsert({
-          id: newTournSession.id,
-          user_id: userId,
-          session_type: 'tournament',
-          venue_id: resolvedVenueId,
-          game_config_id: resolvedConfigId,
-          started_at: startedAt,
-          ended_at: endedAt,
-          notes: notesVal || null
-        }).then(async () => {
-          // Sync Entry
-          await supabase.from('tournament_entries').upsert({
-            id: crypto.randomUUID(),
-            session_id: newTournSession.id,
-            type: 'initial',
-            amount: buyInVal,
-            occurred_at: startedAt
-          })
-
-          // Sync Payout (tournament_session_details)
-          await supabase.from('tournament_session_details').upsert({
-            session_id: newTournSession.id,
-            payout_amount: cashOutVal,
-            payout_place: null
-          })
-
-          // Sync Expenses
-          if (expenseVal > 0) {
-            await supabase.from('session_expenses').upsert({
-              id: rawExpenses[0].id,
-              session_id: newTournSession.id,
-              expense_type: 'other',
-              amount: expenseVal,
-              occurred_at: startedAt
-            })
-          }
-
-          await db.tournamentSessions.update(newTournSession.id, { _syncStatus: 'synced' })
-        })
-
+        await db.sessions.put(newTournSession)
       } else {
         const newSession: LocalCashSession = {
           id: crypto.randomUUID(),
           userId,
-          type: 'cash',
+          kind: 'cash',
           venueId: resolvedVenueId,
           gameConfigId: resolvedConfigId,
           startedAt,
           endedAt,
-          buyIns: [{ amount: buyInVal, occurredAt: startedAt }],
+          buyIns: [{ id: crypto.randomUUID(), amount: buyInVal, occurredAt: startedAt }],
           expenses: rawExpenses,
           cashOut: cashOutVal,
           notes: notesVal || undefined,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          _syncStatus: 'pending'
+          createdAt: now(),
+          updatedAt: now(),
+          _dirty: true,
         }
-
-        await db.cashSessions.put(newSession)
-        
-        // Upload full session to Supabase
-        supabase.from('sessions').upsert({
-          id: newSession.id,
-          user_id: userId,
-          session_type: 'cash',
-          venue_id: resolvedVenueId,
-          game_config_id: resolvedConfigId,
-          started_at: startedAt,
-          ended_at: endedAt,
-          notes: notesVal || null
-        }).then(async () => {
-          // Upsert Buy-In records (table is buy_ins)
-          await supabase.from('buy_ins').upsert({
-            id: crypto.randomUUID(),
-            session_id: newSession.id,
-            amount: buyInVal,
-            occurred_at: startedAt
-          })
-
-          // Upsert Expenses if present
-          if (expenseVal > 0) {
-            await supabase.from('session_expenses').upsert({
-              id: rawExpenses[0].id,
-              session_id: newSession.id,
-              expense_type: 'other',
-              amount: expenseVal,
-              occurred_at: startedAt
-            })
-          }
-
-          // Upsert Cash-Out record (table is cash_session_details)
-          await supabase.from('cash_session_details').upsert({
-            session_id: newSession.id,
-            cash_out: cashOutVal
-          })
-
-          // Mark as synced locally
-          await db.cashSessions.update(newSession.id, { _syncStatus: 'synced' })
-        })
+        await db.sessions.put(newSession)
       }
 
       importedCount++
-    } catch (err: any) {
-      errors.push(`Row ${i}: ${err.message || 'Unknown error'}`)
+    } catch (err) {
+      errors.push(`Row ${i}: ${err instanceof Error ? err.message : 'Unknown error'}`)
     }
   }
+
+  // Push everything we just imported in the background.
+  if (importedCount > 0) scheduleSync()
 
   return { imported: importedCount, errors }
 }
 
 export async function exportSessionsCSV(): Promise<string> {
-  const sessions = await db.cashSessions.toArray()
+  const allSessions = await db.sessions.toArray()
+  const sessions = allSessions.filter(
+    (s): s is LocalCashSession => s.kind === 'cash' && !s.deletedAt
+  )
   const venues = await db.venues.toArray()
   const configs = await db.gameConfigs.toArray()
 
@@ -330,7 +242,7 @@ export async function exportSessionsCSV(): Promise<string> {
   for (const s of sessions) {
     const config = configMap.get(s.gameConfigId)
     const venueName = venueMap.get(s.venueId) || ''
-    
+
     const buyInTotal = s.buyIns.reduce((sum: number, b) => sum + b.amount, 0)
     const cashedOut = s.cashOut ?? 0
     const profit = cashedOut - buyInTotal

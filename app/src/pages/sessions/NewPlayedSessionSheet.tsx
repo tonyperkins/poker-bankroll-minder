@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
-import { startCashSession, closeCashSession } from '@/hooks/useSessions'
+import { logCompletedCashSession } from '@/hooks/useSessions'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
 
@@ -44,36 +44,16 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
 
     setSaving(true)
     try {
-      // 1. Start session
-      const sessionId = await startCashSession(user.id, venueId, gameConfigId, initialBuyIn)
-      
-      // 2. Tweak session details locally so startedAt matches history
-      const { db } = await import('@/lib/db')
-      const session = await db.cashSessions.get(sessionId)
-      if (session) {
-        session.startedAt = new Date(startedAt).toISOString()
-        session.buyIns[0].occurredAt = new Date(startedAt).toISOString()
-        await db.cashSessions.put(session)
-      }
-
-      // 3. Close session with final cashOut and custom endedAt
-      await closeCashSession(sessionId, finalCashOut, notes || undefined)
-      
-      // 4. Force override endedAt
-      const closedSession = await db.cashSessions.get(sessionId)
-      if (closedSession) {
-        closedSession.endedAt = new Date(endedAt).toISOString()
-        closedSession.updatedAt = new Date().toISOString()
-        closedSession._syncStatus = 'pending'
-        await db.cashSessions.put(closedSession)
-        
-        // Sync custom times up to Supabase
-        const { supabase } = await import('@/lib/supabase')
-        await supabase.from('sessions').update({
-          started_at: closedSession.startedAt,
-          ended_at: closedSession.endedAt,
-        }).eq('id', sessionId)
-      }
+      await logCompletedCashSession({
+        userId: user.id,
+        venueId,
+        gameConfigId,
+        buyIn: initialBuyIn,
+        cashOut: finalCashOut,
+        startedAt: new Date(startedAt).toISOString(),
+        endedAt: new Date(endedAt).toISOString(),
+        notes: notes || undefined,
+      })
       onClose()
     } catch (err: any) {
       setError(err.message || 'Something went wrong')
