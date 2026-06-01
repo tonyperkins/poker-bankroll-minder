@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { X, Trash2, Check } from 'lucide-react'
-import { closeCashSession, addBuyIn, addExpense, removeBuyIn, updateBuyIn, updateSessionTimes, updateExpenseAmount, removeExpense } from '@/hooks/useSessions'
+import { closeCashSession, closeTournament, addBuyIn, addExpense, removeBuyIn, updateBuyIn, updateSessionTimes, updateExpenseAmount, removeExpense } from '@/hooks/useSessions'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { parseCents, centsToInput } from '@/lib/money'
 import { sessionDurationHours } from '@/types'
@@ -46,6 +46,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
   const profit = cashOutVal !== undefined ? cashOutVal - totalBuyIns : null
 
   const [cashOut, setCashOut] = useState(centsToInput(cashOutVal))
+  const [place, setPlace] = useState<string>((session as any).payout?.place?.toString() ?? '')
   const [notes, setNotes] = useState(session.notes ?? '')
   const [saving, setSaving] = useState(false)
 
@@ -77,7 +78,11 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
       await updateSessionTimes(session.id, fromDatetimeLocal(startedAt), endedAt ? fromDatetimeLocal(endedAt) : session.endedAt ?? '')
       setEditingTime(false)
     }
-    await closeCashSession(session.id, amount, notes || undefined)
+    if (isCash) {
+      await closeCashSession(session.id, amount, notes || undefined)
+    } else {
+      await closeTournament(session.id, amount, place ? parseInt(place, 10) : undefined, notes || undefined)
+    }
     setSaving(false)
     onClose()
   }
@@ -331,10 +336,10 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
           )}
         </div>
 
-        {/* Cash out + notes */}
+        {/* Cash out / payout + notes */}
         <form onSubmit={handleSave} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-[var(--color-text-muted)]">Cash out</label>
+            <label className="text-xs font-medium text-[var(--color-text-muted)]">{isCash ? 'Cash out' : 'Payout'}</label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
               <input type="number" min="0" step="1" placeholder="0"
@@ -342,6 +347,14 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                 className="input" style={{ paddingLeft: '1.75rem' }} />
             </div>
           </div>
+          {!isCash && (
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-[var(--color-text-muted)]">Finishing Place (optional)</label>
+              <input type="number" min="1" step="1" placeholder="e.g. 12"
+                value={place} onChange={e => setPlace(e.target.value)}
+                className="input" />
+            </div>
+          )}
           <input placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} className="input" />
           <button type="submit" disabled={saving} className="btn-primary">
             {saving ? 'Saving…' : 'Save Changes'}

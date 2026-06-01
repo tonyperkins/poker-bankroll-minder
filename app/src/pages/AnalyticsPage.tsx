@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Menu, Filter } from 'lucide-react'
 import { useCashSessions, useOpenCashSession } from '@/hooks/useSessions'
-import { useTournamentSessions } from '@/hooks/useTournaments'
+import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { sessionProfit, sessionDurationHours } from '@/types'
 import { formatCurrency } from '@/lib/utils'
 import { AnalyticsFilterPanel, type FilterState } from './analytics/AnalyticsFilterPanel'
 import { ActiveSessionCard } from './sessions/ActiveSessionCard'
+import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -35,6 +36,7 @@ export function AnalyticsPage() {
   })
 
   const openSession = useOpenCashSession()
+  const openTournament = useOpenTournamentSession()
   const cashSessions = useCashSessions()
   const tournSessions = useTournamentSessions()
   
@@ -182,9 +184,12 @@ export function AnalyticsPage() {
         />
       )}
 
-      {/* Active Session Alert Banner */}
+      {/* Active Session Alert Banners */}
       {openSession && (
         <ActiveSessionCard session={openSession} />
+      )}
+      {openTournament && (
+        <ActiveTournamentCard session={openTournament} />
       )}
 
       {/* Target Stats KPI Panel */}

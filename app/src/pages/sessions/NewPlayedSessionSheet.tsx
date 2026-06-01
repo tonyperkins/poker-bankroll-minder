@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
-import { logCompletedCashSession } from '@/hooks/useSessions'
+import { logCompletedCashSession, logCompletedTournament } from '@/hooks/useSessions'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
 import { parseCents } from '@/lib/money'
+import { cn } from '@/lib/utils'
 
 interface NewPlayedSessionSheetProps {
   onClose: () => void
@@ -16,10 +17,13 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
   const venues = useVenues()
   const gameConfigs = useGameConfigs()
 
+  const [format, setFormat] = useState<'cash' | 'tournament'>('cash')
   const [venueId, setVenueId] = useState('')
   const [gameConfigId, setGameConfigId] = useState('')
+  const [tournamentName, setTournamentName] = useState('')
   const [buyIn, setBuyIn] = useState('')
   const [cashOut, setCashOut] = useState('')
+  const [place, setPlace] = useState('')
   const [startedAt, setStartedAt] = useState('')
   const [endedAt, setEndedAt] = useState('')
   const [notes, setNotes] = useState('')
@@ -30,31 +34,48 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
   if (venues.length > 0 && !venueId) setVenueId(venues[0].id)
   if (gameConfigs.length > 0 && !gameConfigId) setGameConfigId(gameConfigs[0].id)
 
+  const isCash = format === 'cash'
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!user) return
     const initialBuyIn = parseCents(buyIn)
-    const finalCashOut = parseCents(cashOut)
+    const finalResult = parseCents(cashOut)
 
     if (!venueId) { setError('Select a venue'); return }
     if (!gameConfigId) { setError('Select a game'); return }
     if (!initialBuyIn || initialBuyIn <= 0) { setError('Enter a valid buy-in amount'); return }
-    if (finalCashOut === null || finalCashOut < 0) { setError('Enter a valid cash-out amount'); return }
+    if (finalResult === null || finalResult < 0) { setError(`Enter a valid ${isCash ? 'cash-out' : 'payout'} amount`); return }
     if (!startedAt || !endedAt) { setError('Select start and end times'); return }
     if (new Date(endedAt) <= new Date(startedAt)) { setError('End time must be after start time'); return }
 
     setSaving(true)
     try {
-      await logCompletedCashSession({
-        userId: user.id,
-        venueId,
-        gameConfigId,
-        buyIn: initialBuyIn,
-        cashOut: finalCashOut,
-        startedAt: new Date(startedAt).toISOString(),
-        endedAt: new Date(endedAt).toISOString(),
-        notes: notes || undefined,
-      })
+      if (isCash) {
+        await logCompletedCashSession({
+          userId: user.id,
+          venueId,
+          gameConfigId,
+          buyIn: initialBuyIn,
+          cashOut: finalResult,
+          startedAt: new Date(startedAt).toISOString(),
+          endedAt: new Date(endedAt).toISOString(),
+          notes: notes || undefined,
+        })
+      } else {
+        await logCompletedTournament({
+          userId: user.id,
+          venueId,
+          gameConfigId,
+          buyIn: initialBuyIn,
+          payout: finalResult,
+          place: place ? parseInt(place, 10) : undefined,
+          startedAt: new Date(startedAt).toISOString(),
+          endedAt: new Date(endedAt).toISOString(),
+          tournamentName: tournamentName || undefined,
+          notes: notes || undefined,
+        })
+      }
       onClose()
     } catch (err: any) {
       setError(err.message || 'Something went wrong')
@@ -71,8 +92,25 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div className="relative flex flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-[var(--color-border)] bg-[var(--color-surface)] p-6 pb-10 max-h-[90dvh]">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">New Played Session</h2>
+          <h2 className="text-lg font-bold">New Played {isCash ? 'Cash' : 'Tournament'}</h2>
           <button onClick={onClose} className="icon-btn"><X size={18} /></button>
+        </div>
+
+        {/* Cash / Tournament toggle */}
+        <div className="grid grid-cols-2 gap-1.5 bg-[var(--color-surface-raised)] p-1 rounded-xl">
+          {(['cash', 'tournament'] as const).map(f => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFormat(f)}
+              className={cn(
+                'rounded-lg py-2 text-center text-xs font-bold capitalize transition-all',
+                format === f ? 'bg-[var(--color-accent)] text-white shadow' : 'text-[var(--color-text-muted)]'
+              )}
+            >
+              {f}
+            </button>
+          ))}
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -90,9 +128,20 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
             </select>
           </div>
 
+          {!isCash && (
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-[var(--color-text-muted)]">Tournament Name (optional)</label>
+              <input
+                type="text" placeholder="e.g. WSOP Circuit"
+                value={tournamentName} onChange={e => setTournamentName(e.target.value)}
+                className="input"
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-[var(--color-text-muted)]">Buy-in</label>
+              <label className="text-xs font-medium text-[var(--color-text-muted)]">{isCash ? 'Buy-in' : 'Entry'}</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
                 <input
@@ -104,7 +153,7 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-[var(--color-text-muted)]">Cash-out</label>
+              <label className="text-xs font-medium text-[var(--color-text-muted)]">{isCash ? 'Cash-out' : 'Payout'}</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
                 <input
@@ -115,6 +164,17 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
               </div>
             </div>
           </div>
+
+          {!isCash && (
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-[var(--color-text-muted)]">Finishing Place (optional)</label>
+              <input
+                type="number" min="1" step="1" placeholder="e.g. 12"
+                value={place} onChange={e => setPlace(e.target.value)}
+                className="input"
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
