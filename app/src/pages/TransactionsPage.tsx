@@ -21,10 +21,7 @@ export function TransactionsPage({ onClose }: TransactionsPageProps) {
   }
 
   // Calculate sum aggregates
-  const totalSpend = transactions.reduce((sum, tx) => {
-    const amt = (tx as any).amount || 0
-    return sum + amt
-  }, 0)
+  const totalSpend = transactions.reduce((sum, tx) => sum + (tx.amount || 0), 0)
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[var(--color-background)] animate-in slide-in-from-bottom duration-250">
@@ -71,7 +68,7 @@ export function TransactionsPage({ onClose }: TransactionsPageProps) {
           ) : (
             <div className="flex flex-col gap-2.5">
               {transactions.map(tx => {
-                const amountVal = (tx as any).amount || 0
+                const amountVal = tx.amount || 0
                 const isMembership = tx.type === 'membership'
                 const formattedDate = new Date(tx.occurredAt).toLocaleDateString(undefined, {
                   month: 'short',
@@ -98,9 +95,9 @@ export function TransactionsPage({ onClose }: TransactionsPageProps) {
                         <div className="text-xs text-[#71717A] flex flex-wrap items-center gap-1">
                           <Calendar size={11} />
                           <span>{formattedDate}</span>
-                          {isMembership && (tx as any).periodStart && (
+                          {isMembership && tx.periodStart && (
                             <span className="text-[10px] text-[#A1A1AA]">
-                              ({new Date((tx as any).periodStart).toLocaleDateString(undefined, { month: '2-digit', year: '2-digit' })} - {new Date((tx as any).periodEnd).toLocaleDateString(undefined, { month: '2-digit', year: '2-digit' })})
+                              ({new Date(tx.periodStart).toLocaleDateString(undefined, { month: '2-digit', year: '2-digit' })}{tx.periodEnd ? ` - ${new Date(tx.periodEnd).toLocaleDateString(undefined, { month: '2-digit', year: '2-digit' })}` : ''})
                             </span>
                           )}
                         </div>

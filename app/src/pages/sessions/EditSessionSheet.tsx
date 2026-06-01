@@ -4,7 +4,7 @@ import { closeCashSession, closeTournament, addBuyIn, addExpense, removeBuyIn, u
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { parseCents, centsToInput } from '@/lib/money'
 import { sessionDurationHours } from '@/types'
-import type { CashSession, ExpenseType, Session } from '@/types'
+import type { CashSession, TournamentSession, ExpenseType, Session } from '@/types'
 import { cn } from '@/lib/utils'
 
 function toDatetimeLocal(iso: string) {
@@ -35,18 +35,19 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
   // If the session is a tournament, parse values safely
   const isCash = session.kind === 'cash'
   const cashSession = session as CashSession
+  const tournSession = session as TournamentSession
 
   const duration = sessionDurationHours(session)
-  const totalBuyIns = isCash 
+  const totalBuyIns = isCash
     ? cashSession.buyIns.reduce((s, b) => s + b.amount, 0)
-    : (session as any).entries.reduce((s: number, e: any) => s + e.amount, 0)
+    : tournSession.entries.reduce((s, e) => s + e.amount, 0)
   const totalExpenses = session.expenses.reduce((s, e) => s + e.amount, 0)
-  
-  const cashOutVal = isCash ? cashSession.cashOut : (session as any).payout?.amount
+
+  const cashOutVal = isCash ? cashSession.cashOut : tournSession.payout?.amount
   const profit = cashOutVal !== undefined ? cashOutVal - totalBuyIns : null
 
   const [cashOut, setCashOut] = useState(centsToInput(cashOutVal))
-  const [place, setPlace] = useState<string>((session as any).payout?.place?.toString() ?? '')
+  const [place, setPlace] = useState<string>(tournSession.payout?.place?.toString() ?? '')
   const [notes, setNotes] = useState(session.notes ?? '')
   const [saving, setSaving] = useState(false)
 
@@ -259,8 +260,8 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                 </li>
               ))
             ) : (
-              (session as any).entries.map((entry: any, i: number) => (
-                <li key={i} className="flex justify-between rounded-lg bg-[var(--color-surface-raised)] px-3 py-2 text-sm">
+              tournSession.entries.map((entry, i) => (
+                <li key={entry.id ?? i} className="flex justify-between rounded-lg bg-[var(--color-surface-raised)] px-3 py-2 text-sm">
                   <span className="capitalize text-[var(--color-text-muted)]">{entry.type}</span>
                   <span>{formatCurrency(entry.amount)}</span>
                 </li>

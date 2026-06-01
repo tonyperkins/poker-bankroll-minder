@@ -122,7 +122,7 @@ function QuickRecordFeeModal({ type, onClose }: QuickRecordFeeModalProps) {
               className="w-full rounded-xl bg-[#1C1C24] p-3 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none"
             >
               <option value="">No Venue</option>
-              {venues.map((v: any) => (
+              {venues.map((v) => (
                 <option key={v.id} value={v.id}>{v.name}</option>
               ))}
             </select>
