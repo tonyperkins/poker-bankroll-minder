@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/lib/auth'
-import { pullFromSupabase, syncToSupabase } from '@/lib/sync'
+import { syncNow } from '@/lib/sync'
 
 export function useBootstrap() {
   const { user } = useAuth()
@@ -8,18 +8,26 @@ export function useBootstrap() {
 
   useEffect(() => {
     if (!user) return
-    
-    // Initial sync bootstrap
-    syncToSupabase()
-      .then(() => pullFromSupabase(user.id))
-      .finally(() => setReady(true))
+    const userId = user.id
 
-    // Periodic sync check every 15 minutes when app remains active
+    // Initial reconciliation: push any local changes, then pull remote winners.
+    syncNow(userId).finally(() => setReady(true))
+
+    // Reconcile again whenever connectivity returns.
+    const onOnline = () => { syncNow(userId).catch(err => console.error('[sync] online sync failed:', err)) }
+    window.addEventListener('online', onOnline)
+
+    // Periodic reconciliation while the app stays open.
     const interval = setInterval(() => {
-      syncToSupabase().then(() => pullFromSupabase(user.id))
-    }, 15 * 60 * 1000)
+      syncNow(userId).catch(err => console.error('[sync] periodic sync failed:', err))
+    }, 5 * 60 * 1000)
 
-    return () => clearInterval(interval)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      clearInterval(interval)
+    }
+    // Re-run only when the authenticated user changes; `user.id` captures that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id])
 
   return ready

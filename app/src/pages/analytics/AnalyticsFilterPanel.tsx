@@ -24,7 +24,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
   const venues = useVenues()
   const configs = useGameConfigs()
 
-  function updateFilter(key: keyof FilterState, value: any) {
+  function updateFilter(key: keyof FilterState, value: string) {
     const updated = { ...filters, [key]: value }
 
     // Auto-calculate start/end dates if a preset is selected

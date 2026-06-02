@@ -13,25 +13,38 @@ export type ExpenseType = 'food_drink' | 'tips' | 'transportation' | 'other'
 
 export type FinancialTransactionType = 'membership' | 'time_purchase'
 
+export type SessionKind = 'cash' | 'tournament'
+
+// ---------------------------------------------------------------------------
+// Sync metadata — present on every top-level record (spec §4.3)
+//
+// `updatedAt` drives last-write-wins. `deletedAt` is a soft delete. `_dirty`
+// is local-only (never sent to Supabase) and marks unsynced local changes.
+// ---------------------------------------------------------------------------
+
+export interface SyncFields {
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string
+}
+
 // ---------------------------------------------------------------------------
 // Venue Group
 // ---------------------------------------------------------------------------
 
-export interface VenueGroup {
+export interface VenueGroup extends SyncFields {
   id: string
   userId: string
   name: string
   notes?: string
   isArchived: boolean
-  createdAt: string
-  updatedAt: string
 }
 
 // ---------------------------------------------------------------------------
 // Venue
 // ---------------------------------------------------------------------------
 
-export interface Venue {
+export interface Venue extends SyncFields {
   id: string
   userId: string
   venueGroupId?: string
@@ -42,15 +55,13 @@ export interface Venue {
   currentHourlyRate?: number
   notes?: string
   isArchived: boolean
-  createdAt: string
-  updatedAt: string
 }
 
 // ---------------------------------------------------------------------------
 // Game Config
 // ---------------------------------------------------------------------------
 
-export interface GameConfig {
+export interface GameConfig extends SyncFields {
   id: string
   userId: string
   name?: string
@@ -58,12 +69,10 @@ export interface GameConfig {
   bettingStructure: BettingStructure
   stakes: number[]
   isArchived: boolean
-  createdAt: string
-  updatedAt: string
 }
 
 // ---------------------------------------------------------------------------
-// Session Expense
+// Session Expense (JSONB value object on a session)
 // ---------------------------------------------------------------------------
 
 export interface SessionExpense {
@@ -77,55 +86,52 @@ export interface SessionExpense {
 // Financial Transactions
 // ---------------------------------------------------------------------------
 
-export interface FinancialTransaction {
+export interface FinancialTransaction extends SyncFields {
   id: string
   userId: string
   type: FinancialTransactionType
+  amount: number
   venueId?: string
   venueGroupId?: string
   occurredAt: string
+  // membership-only:
+  periodStart?: string
+  periodEnd?: string
   notes?: string
-  createdAt: string
-  updatedAt: string
 }
 
 export interface TimePurchase extends FinancialTransaction {
   type: 'time_purchase'
-  // Actual cash paid (e.g. $99 for a discounted package)
-  amount: number
 }
 
 export interface Membership extends FinancialTransaction {
   type: 'membership'
-  amount: number
-  periodStart?: string
-  periodEnd?: string
 }
 
 // ---------------------------------------------------------------------------
-// Sessions
+// Sessions (discriminated union on `kind`)
 // ---------------------------------------------------------------------------
 
-export interface BaseSession {
+export interface BaseSession extends SyncFields {
   id: string
   userId: string
+  kind: SessionKind
   venueId: string
   gameConfigId: string
   startedAt: string
   endedAt?: string
   expenses: SessionExpense[]
   notes?: string
-  createdAt: string
-  updatedAt: string
 }
 
 export interface BuyIn {
+  id: string
   amount: number
   occurredAt: string
 }
 
 export interface CashSession extends BaseSession {
-  type: 'cash'
+  kind: 'cash'
   buyIns: BuyIn[]
   cashOut?: number
 }
@@ -133,6 +139,7 @@ export interface CashSession extends BaseSession {
 export type TournamentEntryType = 'initial' | 'reentry' | 'rebuy' | 'addon'
 
 export interface TournamentEntry {
+  id: string
   type: TournamentEntryType
   amount: number
   occurredAt?: string
@@ -144,7 +151,7 @@ export interface TournamentPayout {
 }
 
 export interface TournamentSession extends BaseSession {
-  type: 'tournament'
+  kind: 'tournament'
   tournamentName?: string
   entries: TournamentEntry[]
   payout?: TournamentPayout
@@ -176,23 +183,22 @@ export function deriveGameLabel(config: GameConfig): string {
   return config.name ?? `${stakeLabel} ${gameLabel}`
 }
 
+// All money is integer cents (lib/money.ts), so these sums are exact.
 export function sessionProfit(session: Session): number | null {
-  if (session.type === 'cash') {
+  if (session.kind === 'cash') {
     const totalBuyIns = session.buyIns.reduce((sum, b) => sum + b.amount, 0)
     if (session.cashOut === undefined) {
-      // If we don't have an endedAt date, it is definitely active
+      // Open session (no cashOut, not ended yet) => profit is not yet meaningful.
       if (!session.endedAt) return null
-      // If it is completed (has endedAt) but has no cashOut, treat cashOut as 0
+      // Closed but no cashOut recorded => treat cashOut as 0 (busted).
       return 0 - totalBuyIns
     }
     return session.cashOut - totalBuyIns
   }
-  if (session.type === 'tournament') {
-    const totalEntries = session.entries.reduce((sum, e) => sum + e.amount, 0)
-    const payout = session.payout?.amount ?? 0
-    return payout - totalEntries
-  }
-  return null
+  // tournament
+  const totalEntries = session.entries.reduce((sum, e) => sum + e.amount, 0)
+  const payout = session.payout?.amount ?? 0
+  return payout - totalEntries
 }
 
 export function sessionDurationHours(session: BaseSession): number | null {

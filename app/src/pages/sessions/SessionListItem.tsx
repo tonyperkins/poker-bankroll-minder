@@ -14,9 +14,6 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
   const profit = sessionProfit(session)
   const duration = sessionDurationHours(session)
 
-  // Double check if buyIns is fully missing during re-sync renders
-  console.log("Rendering Session:", session.id, "Type:", session.type, "Profit:", profit, "buyIns:", (session as any).buyIns)
-
   return (
     <div 
       className={cn(
@@ -29,7 +26,7 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
         <div className="flex items-center gap-2">
           {/* Format/Stakes Label Badge */}
           <span className="rounded bg-[#3F3F46]/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">
-            {session.type}
+            {session.kind}
           </span>
           <span className="text-xs font-semibold text-[#A1A1AA]">
             {gameLabel ?? '—'}

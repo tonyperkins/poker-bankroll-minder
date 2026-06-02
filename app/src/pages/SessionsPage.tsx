@@ -107,7 +107,7 @@ export function SessionsPage() {
   const filteredSessions = activeMonthSessions
     .filter(s => {
       if (venueFilter && s.venueId !== venueFilter) return false
-      if (typeFilter !== 'all' && s.type !== typeFilter) return false
+      if (typeFilter !== 'all' && s.kind !== typeFilter) return false
       return true
     })
     .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
@@ -188,7 +188,7 @@ export function SessionsPage() {
               <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Format</label>
               <select
                 value={typeFilter}
-                onChange={e => setTypeFilter(e.target.value as any)}
+                onChange={e => setTypeFilter(e.target.value as 'all' | 'cash' | 'tournament')}
                 className="w-full rounded-xl bg-[#1C1C24] p-3 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none"
               >
                 <option value="all">All</option>
