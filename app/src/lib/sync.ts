@@ -255,6 +255,83 @@ const ENTITIES: EntitySync<any>[] = [
   sessionSync,
 ]
 
+// FK dependency map: for each entity, which FK field on the row must be present
+// in the set of confirmed-pushed IDs for the named entity (by ENTITIES index).
+interface FKGuard {
+  /** Index into ENTITIES for the parent entity. */
+  parentIdx: number
+  /** Key on the mapped row that contains the parent's id (nullable). */
+  rowKey: string
+}
+
+// venueGroupSync=0, venueSync=1, gameConfigSync=2, transactionSync=3, sessionSync=4
+const FK_GUARDS: Record<number, FKGuard[]> = {
+  1: [{ parentIdx: 0, rowKey: 'venue_group_id' }],                              // venue → venue_group
+  3: [{ parentIdx: 0, rowKey: 'venue_group_id' }, { parentIdx: 1, rowKey: 'venue_id' }], // transaction → both
+  4: [{ parentIdx: 1, rowKey: 'venue_id' }, { parentIdx: 2, rowKey: 'game_config_id' }], // session → venue + game_config
+}
+
+/**
+ * When a child record fails to push due to a FK violation, mark the referenced
+ * parent record(s) as dirty in Dexie so they are pushed on the next cycle.
+ * This repairs the case where a parent exists locally but was never synced
+ * to Supabase (e.g. created offline without `_dirty = true`).
+ */
+async function reMarkParentsDirty(
+  row: Record<string, unknown>,
+  entityIdx: number
+): Promise<void> {
+  const guards = FK_GUARDS[entityIdx] ?? []
+  for (const guard of guards) {
+    const parentId = row[guard.rowKey] as string | null | undefined
+    if (!parentId) continue
+    const parentTable = ENTITIES[guard.parentIdx].table()
+    const parent = await parentTable.get(parentId)
+    if (parent) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await parentTable.where('id').equals(parentId).modify((r: any) => { r._dirty = true })
+      console.warn(`[sync] re-marked ${ENTITIES[guard.parentIdx].remote} [${parentId}] dirty — it exists locally but not in Supabase`)
+    }
+  }
+}
+
+/**
+ * Ensure that every parent record referenced by a dirty child is itself dirty.
+ * This catches parents that were created locally but never had `_dirty` set
+ * (e.g. imported records), so they get pushed before their children are retried.
+ */
+async function ensureParentsDirty(): Promise<void> {
+  // For each child entity type that has FK guards, scan dirty children and
+  // re-mark any locally-present parent that isn't already dirty.
+  for (const [childIdxStr, guards] of Object.entries(FK_GUARDS)) {
+    const childIdx = Number(childIdxStr)
+    const childTable = ENTITIES[childIdx].table()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dirtyChildren = await childTable.filter((r: any) => !!r._dirty).toArray()
+    if (dirtyChildren.length === 0) continue
+    for (const guard of guards) {
+      const parentTable = ENTITIES[guard.parentIdx].table()
+      // Collect unique non-null parent IDs referenced by dirty children.
+      const parentIds = new Set<string>()
+      for (const child of dirtyChildren) {
+        const row = ENTITIES[childIdx].toRow(child)
+        const parentId = row[guard.rowKey] as string | null | undefined
+        if (parentId) parentIds.add(parentId)
+      }
+      // Mark any locally-present parent that isn't dirty as dirty.
+      for (const parentId of parentIds) {
+        const parent = await parentTable.get(parentId)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if (parent && !(parent as any)._dirty) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await parentTable.where('id').equals(parentId).modify((r: any) => { r._dirty = true })
+          console.warn(`[sync] pre-marked ${ENTITIES[guard.parentIdx].remote} [${parentId}] dirty — referenced by dirty child but was not dirty itself`)
+        }
+      }
+    }
+  }
+}
+
 async function clearDirty<T extends { id: string; updatedAt: string }>(
   table: ReturnType<EntitySync<T>['table']>,
   records: T[]
@@ -269,35 +346,94 @@ async function clearDirty<T extends { id: string; updatedAt: string }>(
   )
 }
 
+/**
+ * Push all dirty records for one entity.
+ * @param attemptedIds - map from entity index → set of IDs that were dirty
+ *   and attempted this cycle (whether they succeeded or not).
+ * @param confirmedIds - map from entity index → set of IDs that successfully
+ *   landed in Supabase this cycle.
+ *
+ * A child record is deferred only when its parent FK ID was *attempted* this
+ * cycle (i.e. the parent had a dirty record for that ID) but did NOT land
+ * successfully. If the parent had no dirty records for that ID (already
+ * clean/previously synced), the child is pushed normally.
+ *
+ * @returns the set of IDs successfully pushed (to be added to confirmedIds).
+ */
 async function pushEntity<T extends { id: string; updatedAt: string }>(
-  e: EntitySync<T>
-): Promise<void> {
+  e: EntitySync<T>,
+  entityIdx: number,
+  attemptedIds: Map<number, Set<string>>,
+  confirmedIds: Map<number, Set<string>>
+): Promise<Set<string>> {
+  const pushed = new Set<string>()
   const table = e.table()
-  // Tiny dataset → scan + filter rather than index a boolean.
-  const dirty = await table.filter((r) => !!(r as T & { _dirty?: boolean })._dirty).toArray()
-  if (dirty.length === 0) return
+  const allDirty = await table.filter((r) => !!(r as T & { _dirty?: boolean })._dirty).toArray()
+  if (allDirty.length === 0) return pushed
 
-  const rows = dirty.map((r) => e.toRow(r))
+  const guards = FK_GUARDS[entityIdx] ?? []
+
+  const ready: T[] = []
+  const deferred: T[] = []
+  for (const rec of allDirty) {
+    const row = e.toRow(rec)
+    let blocked = false
+    for (const guard of guards) {
+      const parentId = row[guard.rowKey]
+      if (parentId == null) continue // nullable FK — no constraint
+      const parentAttempted = attemptedIds.get(guard.parentIdx)
+      const parentConfirmed = confirmedIds.get(guard.parentIdx)
+      // Block only if: parent was attempted this cycle (dirty) AND that specific
+      // ID didn't land. If parentAttempted is undefined, parent had no dirty
+      // records → FK is already in Supabase → safe to push.
+      if (
+        parentAttempted?.has(parentId as string) &&
+        !parentConfirmed?.has(parentId as string)
+      ) {
+        blocked = true
+        break
+      }
+    }
+    if (blocked) {
+      deferred.push(rec)
+    } else {
+      ready.push(rec)
+    }
+  }
+
+  if (deferred.length > 0) {
+    console.warn(
+      `[sync] deferred ${deferred.length} ${e.remote} record(s) — parent push failed this cycle; will retry next cycle`
+    )
+  }
+
+  if (ready.length === 0) return pushed
+
+  const rows = ready.map((r) => e.toRow(r))
   const { error } = await supabase.from(e.remote).upsert(rows, { onConflict: 'id' })
   if (!error) {
-    // Clear _dirty only on the rows we successfully pushed, and only if they
-    // haven't been touched again since (updatedAt unchanged).
-    await clearDirty(table, dirty)
-    return
+    await clearDirty(table, ready)
+    ready.forEach((r) => pushed.add(r.id))
+    return pushed
   }
 
   // Bulk failed — fall back to per-record so valid rows still get through.
-  // FK-violated records (orphaned references from deleted parents) are logged
-  // and skipped rather than blocking the entire entity type.
   console.warn(`[sync] bulk push ${e.remote} failed (${error.message}), retrying per-record`)
-  for (let i = 0; i < dirty.length; i++) {
+  for (let i = 0; i < ready.length; i++) {
     const { error: rowErr } = await supabase.from(e.remote).upsert([rows[i]], { onConflict: 'id' })
     if (!rowErr) {
-      await clearDirty(table, [dirty[i]])
+      await clearDirty(table, [ready[i]])
+      pushed.add(ready[i].id)
     } else {
-      console.error(`[sync] push ${e.remote} [${dirty[i].id}] skipped: ${rowErr.message}`)
+      console.error(`[sync] push ${e.remote} [${ready[i].id}] skipped: ${rowErr.message}`)
+      // If this was a FK violation, re-mark the parent dirty so it gets
+      // pushed before this child is retried next cycle.
+      if (rowErr.message.includes('foreign key constraint')) {
+        await reMarkParentsDirty(rows[i], entityIdx)
+      }
     }
   }
+  return pushed
 }
 
 // Repair orphaned FK references that would block push.
@@ -335,9 +471,24 @@ async function pullEntity<T extends { id: string; updatedAt: string }>(
 
 export async function pushDirty(): Promise<void> {
   if (!navigator.onLine) return
+  // Repair orphaned FKs (deleted parents) and ensure parents of dirty
+  // children are themselves dirty so they get pushed first.
   await repairOrphanedFKs()
-  for (const e of ENTITIES) {
-    await pushEntity(e)
+  await ensureParentsDirty()
+  // attemptedIds: IDs that were dirty and tried this cycle (success or fail).
+  // confirmedIds: IDs that successfully landed in Supabase this cycle.
+  // Both maps are keyed by ENTITIES index. undefined = entity had no dirty rows.
+  const attemptedIds = new Map<number, Set<string>>()
+  const confirmedIds = new Map<number, Set<string>>()
+  for (let i = 0; i < ENTITIES.length; i++) {
+    const table = ENTITIES[i].table()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dirtyRows = await table.filter((r: any) => !!r._dirty).toArray()
+    if (dirtyRows.length > 0) {
+      attemptedIds.set(i, new Set(dirtyRows.map((r: { id: string }) => r.id)))
+    }
+    const pushed = await pushEntity(ENTITIES[i], i, attemptedIds, confirmedIds)
+    if (pushed.size > 0) confirmedIds.set(i, pushed)
   }
 }
 
