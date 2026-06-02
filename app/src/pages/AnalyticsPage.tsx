@@ -123,27 +123,7 @@ export function AnalyticsPage() {
     ? chartData[chartData.length - 1].rawDate.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit', year: 'numeric' })
     : '—'
 
-  // Calculations for dashboard lifetime stats
-  const lifetimeProfit = finishedSessions.reduce((sum, s) => {
-    const p = sessionProfit(s)
-    return sum + (p ?? 0)
-  }, 0)
-
-  const totalHours = finishedSessions.reduce((sum, s) => {
-    const d = sessionDurationHours(s)
-    return sum + (d ?? 0)
-  }, 0)
-
-  const hourlyRate = totalHours > 0 ? lifetimeProfit / totalHours : 0
-
-  const totalBuyIns = finishedSessions.reduce((sum, s) => {
-    const b = s.kind === 'cash'
-      ? s.buyIns.reduce((acc, curr) => acc + curr.amount, 0)
-      : s.entries.reduce((acc, curr) => acc + curr.amount, 0)
-    return sum + b
-  }, 0)
-
-  // Calculations for filtered stats (graph-specific)
+  // Calculations for filtered stats
   const filteredProfit = filteredSessions.reduce((sum, s) => {
     const p = sessionProfit(s)
     return sum + (p ?? 0)
@@ -180,7 +160,7 @@ export function AnalyticsPage() {
   const hasActiveFilters = filters.datePreset !== 'all' || !!filters.venueId || !!filters.gameConfigId || !!filters.stakes
 
   return (
-    <div className="flex flex-col gap-6 p-5">
+    <div className="flex flex-col gap-3 p-3">
       {/* Target App Header */}
       <div className="flex items-center justify-between mt-1">
         <div className="flex items-center gap-3">
@@ -210,6 +190,24 @@ export function AnalyticsPage() {
         </button>
       </div>
 
+      {/* Segment Selector — top of page */}
+      <div className="grid grid-cols-4 gap-1.5 bg-[#1C1C24] p-1 rounded-xl">
+        {(['all', 'tournament', 'cashgame', 'online'] as FilterSegment[]).map((seg) => (
+          <button
+            key={seg}
+            onClick={() => setSegment(seg)}
+            className={cn(
+              "rounded-lg py-1.5 text-center text-[10px] font-bold capitalize transition-all",
+              segment === seg 
+                ? "bg-[#00A3FF] text-white shadow-md scale-[1.02]" 
+                : "text-[#71717A] hover:text-[#A1A1AA]"
+            )}
+          >
+            {seg}
+          </button>
+        ))}
+      </div>
+
       {/* Filter Overlay panel */}
       {showFilters && (
         <AnalyticsFilterPanel
@@ -227,64 +225,37 @@ export function AnalyticsPage() {
         <ActiveTournamentCard session={openTournament} />
       )}
 
-      {/* Target Stats KPI Panel */}
-      <div className="rounded-2xl bg-[#1C1921] p-5 border border-white/5 shadow-md flex flex-col gap-4">
-        <div>
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#71717A]">
-            LIFETIME NET PROFIT
-          </p>
-          <p className={`text-3xl font-extrabold tracking-tight mt-1 ${
-            lifetimeProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-          }`}>
-            {lifetimeProfit >= 0 ? '+' : ''}{formatCurrency(lifetimeProfit)}
-          </p>
-        </div>
-
-        <div className="h-px bg-white/5" />
-
-        <div className="grid grid-cols-2 gap-2 text-left">
-          <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Session Count</p>
-            <p className="text-sm font-extrabold mt-0.5 text-white">
-              {finishedSessions.length}
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Hourly Rate</p>
-            <p className={`text-sm font-extrabold mt-0.5 ${
-              hourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-            }`}>
-              {hourlyRate >= 0 ? '+' : ''}{formatCurrency(hourlyRate)}/hr
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Total Hours</p>
-            <p className="text-sm font-extrabold mt-0.5 text-white">
-              {totalHours.toFixed(1)} hrs
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Total Buy-Ins</p>
-            <p className="text-sm font-extrabold mt-0.5 text-white">
-              {formatCurrency(totalBuyIns)}
-            </p>
-          </div>
-        </div>
-      </div>
-
       {/* Main Total Earnings Chart Card */}
-      <div className="rounded-2xl bg-[#13131A] p-5 border border-white/5 shadow-xl flex flex-col gap-4">
-        <div>
-          <h2 className="text-base font-bold text-white tracking-wide">Total Earnings Graph</h2>
-          <div className="text-[10px] font-semibold text-[#71717A] mt-1 flex flex-col gap-0.5">
-            <p>Start {startDateStr} · End {endDateStr}</p>
+      <div className="rounded-xl bg-[#13131A] px-3 pt-3 pb-2 border border-white/5 shadow-xl flex flex-col gap-2">
+        {/* Key stats bar above graph */}
+        <div className="flex items-center justify-between">
+          <p className={`text-2xl font-extrabold tracking-tight ${
+            filteredProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+          }`}>
+            {filteredProfit >= 0 ? '+' : ''}{formatCurrency(filteredProfit)}
+          </p>
+          <div className="flex gap-4 text-right">
+            <div>
+              <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Win Rate</p>
+              <p className="text-xs font-extrabold text-white">{fmtPct(filteredWinRate)}</p>
+            </div>
+            <div>
+              <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">/hr</p>
+              <p className={`text-xs font-extrabold ${
+                filteredHourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+              }`}>
+                {filteredHourlyRate >= 0 ? '+' : ''}{formatCurrency(filteredHourlyRate)}
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="h-px bg-white/5" />
+        <div className="text-[9px] font-semibold text-[#71717A]">
+          {startDateStr} — {endDateStr}
+        </div>
 
         {/* Recharts Area Chart */}
-        <div className="h-56 w-full mt-1">
+        <div className="h-52 w-full">
           {chartData.length === 0 ? (
             <div className="h-full w-full flex items-center justify-center border border-dashed border-white/10 rounded-xl">
               <p className="text-sm text-[#71717A]">Add some sessions to see your bankroll graph</p>
@@ -340,49 +311,30 @@ export function AnalyticsPage() {
           )}
         </div>
 
-        {/* Segment Selectors */}
-        <div className="grid grid-cols-4 gap-1.5 bg-[#1C1C24] p-1 rounded-xl">
-          {(['all', 'tournament', 'cashgame', 'online'] as FilterSegment[]).map((seg) => (
-            <button
-              key={seg}
-              onClick={() => setSegment(seg)}
-              className={cn(
-                "rounded-lg py-1.5 text-center text-[10px] font-bold capitalize transition-all",
-                segment === seg 
-                  ? "bg-[#00A3FF] text-white shadow-md scale-[1.02]" 
-                  : "text-[#71717A] hover:text-[#A1A1AA]"
-              )}
-            >
-              {seg}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Filtered Stats Section */}
-      <div className="rounded-2xl bg-[#1C1921] p-5 border border-white/5 shadow-md flex flex-col gap-4">
-        <div>
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#71717A]">
-            FILTERED STATS
-          </p>
-          <p className={`text-2xl font-extrabold tracking-tight mt-1 ${
-            filteredProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-          }`}>
-            {filteredProfit >= 0 ? '+' : ''}{formatCurrency(filteredProfit)}
-          </p>
-        </div>
-
-        <div className="h-px bg-white/5" />
-
-        <div className="grid grid-cols-2 gap-2 text-left">
+      <div className="rounded-xl bg-[#1C1921] px-3 py-3 border border-white/5 shadow-md">
+        <p className="text-[9px] font-extrabold uppercase tracking-widest text-[#71717A] mb-2">
+          {segment === 'all' && !hasActiveFilters ? 'LIFETIME STATS' : 'FILTERED STATS'}
+        </p>
+        <div className="grid grid-cols-3 gap-x-2 gap-y-2.5 text-left">
           <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Sessions</p>
+            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Sessions</p>
+            <p className="text-sm font-extrabold mt-0.5 text-white">{filteredSessions.length}</p>
+          </div>
+          <div>
+            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Hours</p>
+            <p className="text-sm font-extrabold mt-0.5 text-white">{filteredHours.toFixed(1)}</p>
+          </div>
+          <div>
+            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Avg Buy-in</p>
             <p className="text-sm font-extrabold mt-0.5 text-white">
-              {filteredSessions.length}
+              {filteredAvgBuyIn === null ? '—' : formatCurrency(filteredAvgBuyIn)}
             </p>
           </div>
           <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Hourly Rate</p>
+            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Hourly Rate</p>
             <p className={`text-sm font-extrabold mt-0.5 ${
               filteredHourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
             }`}>
@@ -390,23 +342,11 @@ export function AnalyticsPage() {
             </p>
           </div>
           <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Total Hours</p>
-            <p className="text-sm font-extrabold mt-0.5 text-white">
-              {filteredHours.toFixed(1)} hrs
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Win Rate</p>
+            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Win Rate</p>
             <p className="text-sm font-extrabold mt-0.5 text-white">{fmtPct(filteredWinRate)}</p>
           </div>
           <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">Avg Buy-in</p>
-            <p className="text-sm font-extrabold mt-0.5 text-white">
-              {filteredAvgBuyIn === null ? '—' : formatCurrency(filteredAvgBuyIn)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-[#71717A] tracking-wide">BB / Hour</p>
+            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">BB / Hour</p>
             <p className={`text-sm font-extrabold mt-0.5 ${
               filteredBbPerHour === null ? 'text-white' : filteredBbPerHour >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
             }`}>
@@ -418,7 +358,7 @@ export function AnalyticsPage() {
 
       {/* Tournament metrics (shown when the filtered set has tournaments) */}
       {filteredTournaments.length > 0 && (
-        <div className="rounded-2xl bg-[#1C1921] p-5 border border-white/5 shadow-md flex flex-col gap-4">
+        <div className="rounded-xl bg-[#1C1921] px-3 py-3 border border-white/5 shadow-md flex flex-col gap-2">
           <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#71717A]">
             TOURNAMENT METRICS
           </p>

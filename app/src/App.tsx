@@ -161,6 +161,7 @@ function App() {
   // Slide Drawer trigger state
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [showFeesHistory, setShowFeesHistory] = useState(false)
+  const [isFabOpen, setIsFabOpen] = useState(false)
 
   // Global Quick Sheets trigger states
   const [showActiveSheet, setShowActiveSheet] = useState(false)
@@ -238,6 +239,8 @@ function App() {
         onNewPlayedSession={() => setShowPlayedSheet(true)}
         onPurchaseTime={() => setQuickFeeType('time_purchase')}
         onPurchaseMembership={() => setQuickFeeType('membership')}
+        isOpen={isFabOpen}
+        onToggle={() => setIsFabOpen(o => !o)}
       />
 
       {/* Dynamic Modal render sheets */}
@@ -255,7 +258,7 @@ function App() {
         <TransactionsPage onClose={() => setShowFeesHistory(false)} />
       )}
 
-      <BottomNav active={tab} onChange={setTab} />
+      <BottomNav active={tab} onChange={setTab} onFabClick={() => setIsFabOpen(o => !o)} />
 
       <PWAUpdatePrompt />
     </div>

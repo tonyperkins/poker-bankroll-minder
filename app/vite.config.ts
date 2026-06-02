@@ -30,12 +30,21 @@ export default defineConfig({
       },
       workbox: {
         // Precache the built app shell; offline navigations fall back to it.
+        // env-config.js is excluded — it is runtime-injected and must always
+        // be fetched fresh so Dockhand credentials are never stale-cached.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globIgnores: ['**/env-config.js'],
         navigateFallback: '/index.html',
         // Never serve the Supabase auth callback from cache.
         navigateFallbackDenylist: [/^\/auth/, /^\/api/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
+        runtimeCaching: [
+          {
+            urlPattern: /\/env-config\.js$/,
+            handler: 'NetworkOnly',
+          },
+        ],
       },
       devOptions: {
         // Keep the SW disabled in `vite dev` so it never serves stale HMR assets.
