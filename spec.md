@@ -508,9 +508,9 @@ Approximation only — see §9.
 
 ### 8.1 Navigation
 
-Bottom tab bar (mobile-first): **Home · Sessions · ⊕ Log · Stats · More**. The center **Log**
-action is the primary, always-reachable entry point — this is the feature the whole app lives or
-dies on.
+Bottom tab bar (mobile-first): **Home · Sessions · ⊕ (center FAB) · Tools · Settings**. The
+center FAB is always visible and opens the session-entry action menu. Tapping it expands a radial
+menu with: New Active Session, Log Completed, Purchase Time, Purchase Membership.
 
 ### 8.2 Screen inventory
 
@@ -617,7 +617,37 @@ tournament metadata (guarantee, field size, bounties, satellites).
 
 ---
 
-## 14. Open Questions / Deferred
+## 14. Venue & Reference Data Lifecycle
+
+Venues, Venue Groups, and Game Configs are **never hard-deleted** in v1. Deletion is a two-step
+soft process to preserve session history integrity:
+
+1. **Archive (primary action):** Sets `isArchived = true`. The item disappears from all active
+   pickers (new session, filters) but every session that references it still resolves its name
+   correctly. Archived items are synced like any other record.
+
+2. **Archive confirmation:** Before archiving, the app counts sessions referencing that item and
+   presents a bottom sheet explaining: *"This venue has N sessions. Archiving hides it from active
+   lists but all history is preserved."* No session data is touched.
+
+3. **No hard delete in v1.** There is no UI for permanent deletion. Server-side purge of
+   soft-deleted rows (via `deletedAt`) is a future ops concern, not a user action.
+
+**UX pattern for Settings lists:**
+- Each row is a full-width tap target — tapping anywhere opens the edit form inline above the list.
+- Swipe left on a row to reveal and trigger archive (with confirmation sheet).
+- The edit form also exposes an "Archive this item" button at the bottom for discoverability.
+
+## 15. Analytics Filter Persistence
+
+The Analytics page segment (All / Tournament / Cash) and all filter panel state (date preset,
+venue, game config, stakes) are persisted to `localStorage` under the key `analytics_prefs`.
+State is restored on page mount and updated on every change. This ensures the user's last view
+survives app reload and PWA cold starts.
+
+---
+
+## 16. Open Questions / Deferred
 
 | # | Topic | Decision |
 |---|---|---|
@@ -636,7 +666,7 @@ tournament metadata (guarantee, field size, bounties, satellites).
 
 ---
 
-## 15. Guiding Philosophy
+## 17. Guiding Philosophy
 
 A fast personal bankroll journal with strong analytics. **Not** a casino management system, a poker
 simulator, or accounting software. The highest-value feature is reliable long-term data
