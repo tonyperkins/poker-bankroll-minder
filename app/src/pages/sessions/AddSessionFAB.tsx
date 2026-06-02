@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Plus, X, Play, FileText, Clock, Award } from 'lucide-react'
 
 interface AddSessionFABProps {
@@ -6,15 +5,18 @@ interface AddSessionFABProps {
   onNewPlayedSession: () => void
   onPurchaseTime: () => void
   onPurchaseMembership: () => void
+  isOpen: boolean
+  onToggle: () => void
 }
 
 export function AddSessionFAB({ 
   onNewActiveSession, 
   onNewPlayedSession,
   onPurchaseTime,
-  onPurchaseMembership
+  onPurchaseMembership,
+  isOpen,
+  onToggle,
 }: AddSessionFABProps) {
-  const [isOpen, setIsOpen] = useState(false)
 
   return (
     <>
@@ -22,12 +24,12 @@ export function AddSessionFAB({
       {isOpen && (
         <div 
           className="fixed inset-0 z-40 bg-black/60 transition-opacity duration-200"
-          onClick={() => setIsOpen(false)}
+          onClick={onToggle}
         />
       )}
 
-      {/* Floating Action Menu */}
-      <div className="fixed bottom-24 right-4 z-50 flex flex-col items-end gap-3">
+      {/* Floating Action Menu — anchored above nav bar center */}
+      <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-3">
         {isOpen && (
           <div className="flex flex-col items-end gap-3 mb-1 animate-in fade-in slide-in-from-bottom-5 duration-150">
             {/* New played session */}
@@ -38,7 +40,7 @@ export function AddSessionFAB({
               <button
                 onClick={() => {
                   onNewPlayedSession()
-                  setIsOpen(false)
+                  onToggle()
                 }}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-[#00A3FF] text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
               >
@@ -54,7 +56,7 @@ export function AddSessionFAB({
               <button
                 onClick={() => {
                   onNewActiveSession()
-                  setIsOpen(false)
+                  onToggle()
                 }}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-[#00A3FF] text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
               >
@@ -70,7 +72,7 @@ export function AddSessionFAB({
               <button
                 onClick={() => {
                   onPurchaseTime()
-                  setIsOpen(false)
+                  onToggle()
                 }}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F59E0B] text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
               >
@@ -86,7 +88,7 @@ export function AddSessionFAB({
               <button
                 onClick={() => {
                   onPurchaseMembership()
-                  setIsOpen(false)
+                  onToggle()
                 }}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-[#8B5CF6] text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
               >
@@ -100,7 +102,7 @@ export function AddSessionFAB({
                 New note
               </span>
               <button
-                onClick={() => setIsOpen(false)}
+                onClick={() => onToggle()}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-[#52B6FF] text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
               >
                 <FileText size={18} />
@@ -109,15 +111,15 @@ export function AddSessionFAB({
           </div>
         )}
 
-        {/* Main Trigger Button */}
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          className={`flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition-all duration-200 active:scale-90 ${
-            isOpen ? 'bg-[#4ADE80] rotate-180' : 'bg-[#22C55E] hover:bg-[#16A34A]'
-          }`}
-        >
-          {isOpen ? <X size={24} /> : <Plus size={24} />}
-        </button>
+        {/* Close button shown above the menu options when open */}
+        {isOpen && (
+          <button
+            onClick={onToggle}
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#4ADE80] text-white shadow-xl transition-all duration-200 active:scale-90"
+          >
+            <X size={22} />
+          </button>
+        )}
       </div>
     </>
   )
