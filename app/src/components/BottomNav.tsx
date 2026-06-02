@@ -42,7 +42,7 @@ export function BottomNav({ active, onChange, onFabClick }: BottomNavProps) {
       <div className="flex flex-col items-center pb-2 px-4">
         <button
           onClick={onFabClick}
-          className="flex h-13 w-13 items-center justify-center rounded-full bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-xl transition-all active:scale-90 -translate-y-3"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-xl transition-all active:scale-90 -translate-y-3"
         >
           <Plus size={26} />
         </button>
