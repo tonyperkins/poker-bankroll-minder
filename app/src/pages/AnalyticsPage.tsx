@@ -32,7 +32,13 @@ import {
 } from 'recharts'
 import { cn } from '@/lib/utils'
 
-type FilterSegment = 'all' | 'tournament' | 'cashgame' | 'online'
+type FilterSegment = 'all' | 'tournament' | 'cashgame'
+
+const SEGMENTS: { id: FilterSegment; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'tournament', label: 'Tournament' },
+  { id: 'cashgame', label: 'Cash' },
+]
 
 export function AnalyticsPage() {
   const [segment, setSegment] = useState<FilterSegment>('all')
@@ -63,7 +69,7 @@ export function AnalyticsPage() {
       // 1. Segment Tabs filter
       if (segment === 'tournament') return s.kind === 'tournament'
       if (segment === 'cashgame') return s.kind === 'cash'
-      return true
+      return true  // 'all'
     })
     .filter(s => {
       // 2. Custom Date Range Filters
@@ -191,19 +197,19 @@ export function AnalyticsPage() {
       </div>
 
       {/* Segment Selector — top of page */}
-      <div className="grid grid-cols-4 gap-1.5 bg-[#1C1C24] p-1 rounded-xl">
-        {(['all', 'tournament', 'cashgame', 'online'] as FilterSegment[]).map((seg) => (
+      <div className="grid grid-cols-3 gap-1.5 bg-[#1C1C24] p-1 rounded-xl">
+        {SEGMENTS.map(({ id, label }) => (
           <button
-            key={seg}
-            onClick={() => setSegment(seg)}
+            key={id}
+            onClick={() => setSegment(id)}
             className={cn(
               "rounded-lg py-1.5 text-center text-[10px] font-bold capitalize transition-all",
-              segment === seg 
-                ? "bg-[#00A3FF] text-white shadow-md scale-[1.02]" 
+              segment === id
+                ? "bg-[#00A3FF] text-white shadow-md scale-[1.02]"
                 : "text-[#71717A] hover:text-[#A1A1AA]"
             )}
           >
-            {seg}
+            {label}
           </button>
         ))}
       </div>
