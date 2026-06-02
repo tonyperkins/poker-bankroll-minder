@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
 import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
-import { startCashSession } from '@/hooks/useSessions'
+import { startCashSession, startTournamentSession } from '@/hooks/useSessions'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
+import { parseCents } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
 interface NewSessionSheetProps {
@@ -16,8 +17,10 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
   const venues = useVenues()
   const gameConfigs = useGameConfigs()
 
+  const [format, setFormat] = useState<'cash' | 'tournament'>('cash')
   const [venueId, setVenueId] = useState('')
   const [gameConfigId, setGameConfigId] = useState('')
+  const [tournamentName, setTournamentName] = useState('')
 
   useEffect(() => {
     if (venues.length > 0 && !venueId) setVenueId(venues[0].id)
@@ -34,26 +37,48 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
   async function handleStart(e: React.FormEvent) {
     e.preventDefault()
     if (!user) return
-    const amount = parseFloat(buyIn)
+    const amount = parseCents(buyIn)
     if (!venueId) { setError('Select a venue'); return }
     if (!gameConfigId) { setError('Select a game'); return }
     if (!amount || amount <= 0) { setError('Enter a valid buy-in amount'); return }
     setSaving(true)
-    await startCashSession(user.id, venueId, gameConfigId, amount)
+    if (format === 'cash') {
+      await startCashSession(user.id, venueId, gameConfigId, amount)
+    } else {
+      await startTournamentSession(user.id, venueId, gameConfigId, amount, tournamentName || undefined)
+    }
     setSaving(false)
     onClose()
   }
 
   const hasVenues = venues.length > 0
   const hasGames = gameConfigs.length > 0
+  const isCash = format === 'cash'
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div className="relative flex flex-col gap-4 rounded-t-2xl border-t border-[var(--color-border)] bg-[var(--color-surface)] p-6 pb-10">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">New Cash Session</h2>
+          <h2 className="text-lg font-bold">New {isCash ? 'Cash' : 'Tournament'} Session</h2>
           <button onClick={onClose} className="icon-btn"><X size={18} /></button>
+        </div>
+
+        {/* Cash / Tournament toggle */}
+        <div className="grid grid-cols-2 gap-1.5 bg-[var(--color-surface-raised)] p-1 rounded-xl">
+          {(['cash', 'tournament'] as const).map(f => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFormat(f)}
+              className={cn(
+                'rounded-lg py-2 text-center text-xs font-bold capitalize transition-all',
+                format === f ? 'bg-[var(--color-accent)] text-white shadow' : 'text-[var(--color-text-muted)]'
+              )}
+            >
+              {f}
+            </button>
+          ))}
         </div>
 
         {(!hasVenues || !hasGames) && (
@@ -84,8 +109,22 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
             </select>
           </div>
 
+          {!isCash && (
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-[var(--color-text-muted)]">Tournament Name (optional)</label>
+              <input
+                type="text"
+                placeholder="e.g. WSOP Circuit"
+                value={tournamentName} onChange={e => setTournamentName(e.target.value)}
+                className="input"
+              />
+            </div>
+          )}
+
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-[var(--color-text-muted)]">Initial Buy-in</label>
+            <label className="text-xs font-medium text-[var(--color-text-muted)]">
+              {isCash ? 'Initial Buy-in' : 'Entry / Buy-in'}
+            </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
               <input

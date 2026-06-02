@@ -36,8 +36,8 @@ export function BackupTab() {
         if (result.errors.length > 0) {
           setError(`Import completed with errors:\n${result.errors.slice(0, 5).join('\n')}${result.errors.length > 5 ? `\n...and ${result.errors.length - 5} more errors` : ''}`)
         }
-      } catch (err: any) {
-        setError(err.message || 'Failed to read/parse CSV file.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to read/parse CSV file.')
       } finally {
         setImporting(false)
         // Reset file input
@@ -64,8 +64,8 @@ export function BackupTab() {
       link.click()
       document.body.removeChild(link)
       setSuccess('Data exported successfully!')
-    } catch (err: any) {
-      setError(err.message || 'Failed to export CSV.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export CSV.')
     } finally {
       setExporting(false)
     }
@@ -79,21 +79,21 @@ export function BackupTab() {
 
     try {
       // 1. Clear local IndexedDB tables
-      await db.cashSessions.clear()
-      await db.tournamentSessions.clear()
+      await db.sessions.clear()
       await db.venues.clear()
       await db.gameConfigs.clear()
       await db.venueGroups.clear()
       await db.financialTransactions.clear()
 
-      // 2. Clear remote Supabase records matching current user
-      // Delete child associations first to prevent FK reference violations
-      await supabase.from('financial_transactions').delete().eq('user_id', user.id)
-      
-      const { error: err1 } = await supabase.from('sessions').delete().eq('user_id', user.id)
-      const { error: err2 } = await supabase.from('venues').delete().eq('user_id', user.id)
-      const { error: err3 } = await supabase.from('game_configs').delete().eq('user_id', user.id)
-      
+      // 2. Hard-delete remote records for this user (dev/admin wipe only — this
+      // is the one place we bypass soft deletes). Children cascade via FKs.
+      await supabase.from('financial_transaction').delete().eq('user_id', user.id)
+
+      const { error: err1 } = await supabase.from('session').delete().eq('user_id', user.id)
+      const { error: err2 } = await supabase.from('venue').delete().eq('user_id', user.id)
+      const { error: err3 } = await supabase.from('game_config').delete().eq('user_id', user.id)
+      await supabase.from('venue_group').delete().eq('user_id', user.id)
+
       if (err1 || err2 || err3) {
         throw new Error('Local database cleared, but failed to wipe remote server backup completely.')
       }
@@ -101,8 +101,8 @@ export function BackupTab() {
       setSuccess('All local and cloud session data has been securely deleted.')
       setShowClearConfirm(false)
       setTypedConfirm('')
-    } catch (err: any) {
-      setError(err.message || 'Failed to clear all data.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear all data.')
     } finally {
       setClearing(false)
     }

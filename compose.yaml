@@ -1,0 +1,24 @@
+services:
+  web:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    # Runtime env vars injected at container startup by the entrypoint script.
+    # Locally: loaded from app/.env.local (same file Vite uses — one source of truth).
+    # Production: Dockhand passes VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY directly.
+    env_file:
+      - path: ./app/.env.local
+        required: false
+    image: poker-bankroll-minder:latest
+    container_name: pbm-web
+    restart: unless-stopped
+    ports:
+      # Host 8080 → container 80. Point your Caddy reverse proxy
+      # (pbm.perkinslab.com) at http://localhost:8080.
+      - "8080:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

@@ -1,143 +1,339 @@
 import type { Table } from 'dexie'
 import { db } from './db'
 import { supabase } from './supabase'
+import type {
+  LocalVenueGroup,
+  LocalVenue,
+  LocalGameConfig,
+  LocalSession,
+  LocalFinancialTransaction,
+} from './db'
 
-async function pushTable<T extends { id: string }>(
-  table: Table<T & { _syncStatus: string }, string>,
-  supabaseTable: string
-): Promise<void> {
-  const pending = await table.where('_syncStatus').equals('pending').toArray()
-  if (pending.length === 0) return
+// ---------------------------------------------------------------------------
+// The sync engine (spec §4.3)
+//
+// Push:  find all `_dirty` local rows, upsert(onConflict:id) to Supabase
+//        (idempotent), then clear `_dirty`.
+// Pull:  fetch all rows for the user and apply last-write-wins by `updatedAt`,
+//        whole-record. Soft deletes (`deletedAt`) propagate like any change.
+//
+// The UI never calls Supabase directly. It writes Dexie + sets `_dirty`, then
+// calls `scheduleSync()`. This module is the only thing that touches the
+// network for data. The dataset is tiny (single user), so we pull everything
+// each cycle rather than tracking incremental cursors — simpler and robust.
+// ---------------------------------------------------------------------------
 
-  for (const record of pending) {
-    const { _syncStatus: _s, ...data } = record as T & { _syncStatus: string }
-    const { error } = await supabase.from(supabaseTable).upsert(toSnakeCase(data))
-    if (error) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await table.update(record.id, { _syncStatus: 'error' } as any)
+interface EntitySync<TLocal extends { id: string; updatedAt: string }> {
+  table: () => Table<TLocal, string>
+  remote: string
+  toRow: (rec: TLocal) => Record<string, unknown>
+  fromRow: (row: Record<string, unknown>) => TLocal
+}
+
+const nullable = <T>(v: T | undefined): T | null => (v === undefined ? null : v)
+
+// -- Venue Group -------------------------------------------------------------
+
+const venueGroupSync: EntitySync<LocalVenueGroup> = {
+  table: () => db.venueGroups,
+  remote: 'venue_group',
+  toRow: (r) => ({
+    id: r.id,
+    user_id: r.userId,
+    name: r.name,
+    notes: nullable(r.notes),
+    is_archived: r.isArchived,
+    created_at: r.createdAt,
+    updated_at: r.updatedAt,
+    deleted_at: nullable(r.deletedAt),
+  }),
+  fromRow: (row) => ({
+    id: row.id as string,
+    userId: row.user_id as string,
+    name: row.name as string,
+    notes: (row.notes as string) ?? undefined,
+    isArchived: !!row.is_archived,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+    deletedAt: (row.deleted_at as string) ?? undefined,
+    _dirty: false,
+  }),
+}
+
+// -- Venue -------------------------------------------------------------------
+
+const venueSync: EntitySync<LocalVenue> = {
+  table: () => db.venues,
+  remote: 'venue',
+  toRow: (r) => ({
+    id: r.id,
+    user_id: r.userId,
+    venue_group_id: nullable(r.venueGroupId),
+    name: r.name,
+    address: nullable(r.address),
+    phone: nullable(r.phone),
+    currency: r.currency,
+    current_hourly_rate: nullable(r.currentHourlyRate),
+    notes: nullable(r.notes),
+    is_archived: r.isArchived,
+    created_at: r.createdAt,
+    updated_at: r.updatedAt,
+    deleted_at: nullable(r.deletedAt),
+  }),
+  fromRow: (row) => ({
+    id: row.id as string,
+    userId: row.user_id as string,
+    venueGroupId: (row.venue_group_id as string) ?? undefined,
+    name: row.name as string,
+    address: (row.address as string) ?? undefined,
+    phone: (row.phone as string) ?? undefined,
+    currency: (row.currency as LocalVenue['currency']) ?? 'USD',
+    currentHourlyRate: (row.current_hourly_rate as number) ?? undefined,
+    notes: (row.notes as string) ?? undefined,
+    isArchived: !!row.is_archived,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+    deletedAt: (row.deleted_at as string) ?? undefined,
+    _dirty: false,
+  }),
+}
+
+// -- Game Config -------------------------------------------------------------
+
+const gameConfigSync: EntitySync<LocalGameConfig> = {
+  table: () => db.gameConfigs,
+  remote: 'game_config',
+  toRow: (r) => ({
+    id: r.id,
+    user_id: r.userId,
+    name: nullable(r.name),
+    game_family: r.gameFamily,
+    betting_structure: r.bettingStructure,
+    stakes: r.stakes,
+    is_archived: r.isArchived,
+    created_at: r.createdAt,
+    updated_at: r.updatedAt,
+    deleted_at: nullable(r.deletedAt),
+  }),
+  fromRow: (row) => ({
+    id: row.id as string,
+    userId: row.user_id as string,
+    name: (row.name as string) ?? undefined,
+    gameFamily: row.game_family as LocalGameConfig['gameFamily'],
+    bettingStructure: row.betting_structure as LocalGameConfig['bettingStructure'],
+    stakes: (row.stakes as number[]) ?? [],
+    isArchived: !!row.is_archived,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+    deletedAt: (row.deleted_at as string) ?? undefined,
+    _dirty: false,
+  }),
+}
+
+// -- Financial Transaction ---------------------------------------------------
+
+const transactionSync: EntitySync<LocalFinancialTransaction> = {
+  table: () => db.financialTransactions,
+  remote: 'financial_transaction',
+  toRow: (r) => ({
+    id: r.id,
+    user_id: r.userId,
+    type: r.type,
+    amount: r.amount,
+    venue_id: nullable(r.venueId),
+    venue_group_id: nullable(r.venueGroupId),
+    occurred_at: r.occurredAt,
+    period_start: nullable(r.periodStart),
+    period_end: nullable(r.periodEnd),
+    notes: nullable(r.notes),
+    created_at: r.createdAt,
+    updated_at: r.updatedAt,
+    deleted_at: nullable(r.deletedAt),
+  }),
+  fromRow: (row) => ({
+    id: row.id as string,
+    userId: row.user_id as string,
+    type: row.type as LocalFinancialTransaction['type'],
+    amount: (row.amount as number) ?? 0,
+    venueId: (row.venue_id as string) ?? undefined,
+    venueGroupId: (row.venue_group_id as string) ?? undefined,
+    occurredAt: row.occurred_at as string,
+    periodStart: (row.period_start as string) ?? undefined,
+    periodEnd: (row.period_end as string) ?? undefined,
+    notes: (row.notes as string) ?? undefined,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+    deletedAt: (row.deleted_at as string) ?? undefined,
+    _dirty: false,
+  }),
+}
+
+// -- Session (embedded collections as JSONB) ---------------------------------
+
+const sessionSync: EntitySync<LocalSession> = {
+  table: () => db.sessions,
+  remote: 'session',
+  toRow: (r) => {
+    const base: Record<string, unknown> = {
+      id: r.id,
+      user_id: r.userId,
+      kind: r.kind,
+      venue_id: r.venueId,
+      game_config_id: r.gameConfigId,
+      started_at: r.startedAt,
+      ended_at: nullable(r.endedAt),
+      expenses: r.expenses ?? [],
+      notes: nullable(r.notes),
+      buy_ins: null,
+      cash_out: null,
+      tournament_name: null,
+      entries: null,
+      payout: null,
+      created_at: r.createdAt,
+      updated_at: r.updatedAt,
+      deleted_at: nullable(r.deletedAt),
+    }
+    if (r.kind === 'cash') {
+      base.buy_ins = r.buyIns ?? []
+      base.cash_out = nullable(r.cashOut)
     } else {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await table.update(record.id, { _syncStatus: 'synced' } as any)
+      base.tournament_name = nullable(r.tournamentName)
+      base.entries = r.entries ?? []
+      base.payout = nullable(r.payout)
+    }
+    return base
+  },
+  fromRow: (row): LocalSession => {
+    const base = {
+      id: row.id as string,
+      userId: row.user_id as string,
+      venueId: row.venue_id as string,
+      gameConfigId: row.game_config_id as string,
+      startedAt: row.started_at as string,
+      endedAt: (row.ended_at as string) ?? undefined,
+      expenses: (row.expenses as LocalSession['expenses']) ?? [],
+      notes: (row.notes as string) ?? undefined,
+      createdAt: row.created_at as string,
+      updatedAt: row.updated_at as string,
+      deletedAt: (row.deleted_at as string) ?? undefined,
+      _dirty: false,
+    }
+    if (row.kind === 'tournament') {
+      return {
+        ...base,
+        kind: 'tournament',
+        tournamentName: (row.tournament_name as string) ?? undefined,
+        entries: (row.entries as LocalTournamentEntries) ?? [],
+        payout: (row.payout as LocalSessionPayout) ?? undefined,
+      }
+    }
+    return {
+      ...base,
+      kind: 'cash',
+      buyIns: (row.buy_ins as LocalBuyIns) ?? [],
+      cashOut: (row.cash_out as number) ?? undefined,
+    }
+  },
+}
+
+type LocalBuyIns = (LocalCashSessionShape)['buyIns']
+type LocalCashSessionShape = Extract<LocalSession, { kind: 'cash' }>
+type LocalTournamentShape = Extract<LocalSession, { kind: 'tournament' }>
+type LocalTournamentEntries = LocalTournamentShape['entries']
+type LocalSessionPayout = LocalTournamentShape['payout']
+
+// ---------------------------------------------------------------------------
+// Generic push / pull over the entity registry
+// ---------------------------------------------------------------------------
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ENTITIES: EntitySync<any>[] = [
+  venueGroupSync,
+  venueSync,
+  gameConfigSync,
+  transactionSync,
+  sessionSync,
+]
+
+async function pushEntity<T extends { id: string; updatedAt: string }>(
+  e: EntitySync<T>
+): Promise<void> {
+  const table = e.table()
+  // Tiny dataset → scan + filter rather than index a boolean.
+  const dirty = await table.filter((r) => !!(r as T & { _dirty?: boolean })._dirty).toArray()
+  if (dirty.length === 0) return
+
+  const rows = dirty.map((r) => e.toRow(r))
+  const { error } = await supabase.from(e.remote).upsert(rows, { onConflict: 'id' })
+  if (error) {
+    console.error(`[sync] push ${e.remote} failed:`, error.message)
+    return
+  }
+  // Clear _dirty only on the rows we successfully pushed, and only if they
+  // haven't been touched again since (updatedAt unchanged).
+  await Promise.all(
+    dirty.map((r) =>
+      table.where('id').equals(r.id).modify((cur) => {
+        const c = cur as T & { _dirty?: boolean }
+        if (c.updatedAt === r.updatedAt) c._dirty = false
+      })
+    )
+  )
+}
+
+async function pullEntity<T extends { id: string; updatedAt: string }>(
+  e: EntitySync<T>,
+  userId: string
+): Promise<void> {
+  const { data, error } = await supabase.from(e.remote).select('*').eq('user_id', userId)
+  if (error) {
+    console.error(`[sync] pull ${e.remote} failed:`, error.message)
+    return
+  }
+  if (!data || data.length === 0) return
+
+  const table = e.table()
+  for (const row of data) {
+    const remote = e.fromRow(row as Record<string, unknown>)
+    const local = await table.get(remote.id)
+    // Last-write-wins by updatedAt. If the local copy has unsynced changes that
+    // are newer, keep it (it will be pushed next cycle).
+    if (!local || remote.updatedAt >= local.updatedAt) {
+      await table.put(remote)
     }
   }
 }
 
-// Simple camelCase → snake_case converter for top-level keys
-function toSnakeCase(obj: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(obj).map(([k, v]) => [
-      k.replace(/([A-Z])/g, '_$1').toLowerCase(),
-      v,
-    ])
-  )
-}
-
-export async function syncToSupabase(): Promise<void> {
+export async function pushDirty(): Promise<void> {
   if (!navigator.onLine) return
-
-  await Promise.all([
-    pushTable(db.venueGroups, 'venue_groups'),
-    pushTable(db.venues, 'venues'),
-    pushTable(db.gameConfigs, 'game_configs'),
-    pushTable(db.cashSessions, 'sessions'),
-    pushTable(db.tournamentSessions, 'sessions'),
-    pushTable(db.financialTransactions, 'financial_transactions'),
-  ])
+  for (const e of ENTITIES) {
+    await pushEntity(e)
+  }
 }
 
-// Pull latest data from Supabase into local Dexie cache
-export async function pullFromSupabase(userId: string): Promise<void> {
+export async function pullAll(userId: string): Promise<void> {
   if (!navigator.onLine) return
-
-  const [
-    { data: venueGroups },
-    { data: venues },
-    { data: gameConfigs },
-    { data: sessions },
-    { data: transactions },
-  ] = await Promise.all([
-    supabase.from('venue_groups').select('*').eq('user_id', userId),
-    supabase.from('venues').select('*').eq('user_id', userId),
-    supabase.from('game_configs').select('*').eq('user_id', userId),
-    supabase.from('sessions').select(`
-      *,
-      cash_session_details(*),
-      tournament_session_details(*),
-      buy_ins(*),
-      tournament_entries(*),
-      session_expenses(*)
-    `).eq('user_id', userId),
-    supabase.from('financial_transactions').select('*').eq('user_id', userId),
-  ])
-
-  if (venueGroups) {
-    await db.venueGroups.bulkPut(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      venueGroups.map(r => ({ ...toCamelCase(r), _syncStatus: 'synced' as const })) as any
-    )
-  }
-  if (venues) {
-    await db.venues.bulkPut(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      venues.map(r => ({ ...toCamelCase(r), _syncStatus: 'synced' as const })) as any
-    )
-  }
-  if (gameConfigs) {
-    await db.gameConfigs.bulkPut(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      gameConfigs.map(r => ({ ...toCamelCase(r), _syncStatus: 'synced' as const })) as any
-    )
-  }
-  if (sessions) {
-    const cash = sessions.filter(s => s.session_type === 'cash')
-    const tournament = sessions.filter(s => s.session_type === 'tournament')
-
-    await db.cashSessions.bulkPut(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      cash.map(s => {
-        const camel = toCamelCase(s);
-        return {
-          ...camel,
-          type: 'cash' as const,
-          buyIns: (s.buy_ins ?? []).map(toCamelCase),
-          expenses: (s.session_expenses ?? []).map(toCamelCase),
-          cashOut: s.cash_session_details?.cash_out ?? undefined,
-          _syncStatus: 'synced' as const,
-        };
-      }) as any
-    )
-
-    await db.tournamentSessions.bulkPut(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      tournament.map(s => {
-        const camel = toCamelCase(s);
-        return {
-          ...camel,
-          type: 'tournament' as const,
-          entries: (s.tournament_entries ?? []).map(toCamelCase),
-          expenses: (s.session_expenses ?? []).map(toCamelCase),
-          tournamentName: s.tournament_session_details?.tournament_name ?? undefined,
-          payout: s.tournament_session_details?.payout_amount != null
-            ? { amount: s.tournament_session_details.payout_amount, place: s.tournament_session_details.payout_place }
-            : undefined,
-          _syncStatus: 'synced' as const,
-        };
-      }) as any
-    )
-  }
-  if (transactions) {
-    await db.financialTransactions.bulkPut(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      transactions.map(r => ({ ...toCamelCase(r), _syncStatus: 'synced' as const })) as any
-    )
+  for (const e of ENTITIES) {
+    await pullEntity(e, userId)
   }
 }
 
-function toCamelCase(obj: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(obj).map(([k, v]) => [
-      k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()),
-      v,
-    ])
-  )
+/** Full reconciliation cycle: push local changes, then pull remote winners. */
+export async function syncNow(userId: string): Promise<void> {
+  await pushDirty()
+  await pullAll(userId)
+}
+
+// ---------------------------------------------------------------------------
+// Debounced scheduler — called by the data-access layer after every write.
+// ---------------------------------------------------------------------------
+
+let pending: ReturnType<typeof setTimeout> | null = null
+
+export function scheduleSync(delayMs = 1500): void {
+  if (pending) clearTimeout(pending)
+  pending = setTimeout(() => {
+    pending = null
+    pushDirty().catch((err) => console.error('[sync] scheduled push failed:', err))
+  }, delayMs)
 }

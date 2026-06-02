@@ -1,14 +1,34 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
-import { supabase } from '@/lib/supabase'
+import { scheduleSync } from '@/lib/sync'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
 import type { GameConfig } from '@/types'
 
+function now() { return new Date().toISOString() }
+
 export function useGameConfigs() {
   const { user } = useAuth()
   return useLiveQuery(
-    () => user ? db.gameConfigs.where('userId').equals(user.id).filter(g => !g.isArchived).toArray() : [],
+    async () => {
+      if (!user) return []
+      const all = await db.gameConfigs.where('userId').equals(user.id).toArray()
+      return all.filter(g => !g.isArchived && !g.deletedAt)
+    },
+    [user?.id]
+  ) ?? []
+}
+
+// Includes archived configs (excludes soft-deleted) — used for labeling
+// historical sessions whose config may since have been archived.
+export function useAllGameConfigs() {
+  const { user } = useAuth()
+  return useLiveQuery(
+    async () => {
+      if (!user) return []
+      const all = await db.gameConfigs.where('userId').equals(user.id).toArray()
+      return all.filter(g => !g.deletedAt)
+    },
     [user?.id]
   ) ?? []
 }
@@ -18,25 +38,22 @@ export function useGameConfigLabel(config: GameConfig): string {
 }
 
 export async function saveGameConfig(data: Omit<GameConfig, 'createdAt' | 'updatedAt'>) {
-  const now = new Date().toISOString()
-  const record = { ...data, createdAt: now, updatedAt: now, _syncStatus: 'pending' as const }
-  await db.gameConfigs.put(record)
-
-  const { error } = await supabase.from('game_configs').upsert({
-    id: data.id,
-    user_id: data.userId,
-    name: data.name ?? null,
-    game_family: data.gameFamily,
-    betting_structure: data.bettingStructure,
-    stakes: data.stakes,
-    is_archived: data.isArchived,
-    created_at: now,
-    updated_at: now,
+  const existing = await db.gameConfigs.get(data.id)
+  const ts = now()
+  await db.gameConfigs.put({
+    ...data,
+    createdAt: existing?.createdAt ?? ts,
+    updatedAt: ts,
+    _dirty: true,
   })
-  if (!error) await db.gameConfigs.update(data.id, { _syncStatus: 'synced' } as any)
+  scheduleSync()
 }
 
 export async function archiveGameConfig(id: string) {
-  await db.gameConfigs.update(id, { isArchived: true, _syncStatus: 'pending' } as any)
-  await supabase.from('game_configs').update({ is_archived: true }).eq('id', id)
+  await db.gameConfigs.where('id').equals(id).modify(g => {
+    g.isArchived = true
+    g.updatedAt = now()
+    g._dirty = true
+  })
+  scheduleSync()
 }
