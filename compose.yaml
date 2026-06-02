@@ -15,7 +15,7 @@ services:
     ports:
       # Host 8080 → container 80. Point your Caddy reverse proxy
       # (pbm.perkinslab.com) at http://localhost:8080.
-      - "8080:80"
+      - "8580:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost/"]
       interval: 30s
