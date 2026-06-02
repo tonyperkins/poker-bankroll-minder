@@ -255,6 +255,20 @@ const ENTITIES: EntitySync<any>[] = [
   sessionSync,
 ]
 
+async function clearDirty<T extends { id: string; updatedAt: string }>(
+  table: ReturnType<EntitySync<T>['table']>,
+  records: T[]
+): Promise<void> {
+  await Promise.all(
+    records.map((r) =>
+      table.where('id').equals(r.id).modify((cur) => {
+        const c = cur as T & { _dirty?: boolean }
+        if (c.updatedAt === r.updatedAt) c._dirty = false
+      })
+    )
+  )
+}
+
 async function pushEntity<T extends { id: string; updatedAt: string }>(
   e: EntitySync<T>
 ): Promise<void> {
@@ -265,20 +279,35 @@ async function pushEntity<T extends { id: string; updatedAt: string }>(
 
   const rows = dirty.map((r) => e.toRow(r))
   const { error } = await supabase.from(e.remote).upsert(rows, { onConflict: 'id' })
-  if (error) {
-    console.error(`[sync] push ${e.remote} failed:`, error.message)
+  if (!error) {
+    // Clear _dirty only on the rows we successfully pushed, and only if they
+    // haven't been touched again since (updatedAt unchanged).
+    await clearDirty(table, dirty)
     return
   }
-  // Clear _dirty only on the rows we successfully pushed, and only if they
-  // haven't been touched again since (updatedAt unchanged).
-  await Promise.all(
-    dirty.map((r) =>
-      table.where('id').equals(r.id).modify((cur) => {
-        const c = cur as T & { _dirty?: boolean }
-        if (c.updatedAt === r.updatedAt) c._dirty = false
-      })
-    )
-  )
+
+  // Bulk failed — fall back to per-record so valid rows still get through.
+  // FK-violated records (orphaned references from deleted parents) are logged
+  // and skipped rather than blocking the entire entity type.
+  console.warn(`[sync] bulk push ${e.remote} failed (${error.message}), retrying per-record`)
+  for (let i = 0; i < dirty.length; i++) {
+    const { error: rowErr } = await supabase.from(e.remote).upsert([rows[i]], { onConflict: 'id' })
+    if (!rowErr) {
+      await clearDirty(table, [dirty[i]])
+    } else {
+      console.error(`[sync] push ${e.remote} [${dirty[i].id}] skipped: ${rowErr.message}`)
+    }
+  }
+}
+
+// Repair orphaned FK references that would block push.
+// Venues may reference venue_groups that were hard-deleted before sync ran;
+// null them out so the venue record can still be pushed.
+async function repairOrphanedFKs(): Promise<void> {
+  const existingGroupIds = new Set((await db.venueGroups.toArray()).map((g) => g.id))
+  await db.venues
+    .filter((v) => !!v.venueGroupId && !existingGroupIds.has(v.venueGroupId!))
+    .modify({ venueGroupId: undefined, _dirty: true })
 }
 
 async function pullEntity<T extends { id: string; updatedAt: string }>(
@@ -306,6 +335,7 @@ async function pullEntity<T extends { id: string; updatedAt: string }>(
 
 export async function pushDirty(): Promise<void> {
   if (!navigator.onLine) return
+  await repairOrphanedFKs()
   for (const e of ENTITIES) {
     await pushEntity(e)
   }
