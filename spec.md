@@ -110,18 +110,32 @@ interface SyncMeta {
 **Mutation flow (write):**
 1. UI mutates a record in Dexie, sets `updatedAt = now`, `_dirty = true`.
 2. UI re-renders immediately from Dexie. Done — user sees their change instantly, online or not.
-3. Sync engine, on a debounce/interval and on `online` events, finds all `_dirty` records and
+3. `scheduleSync()` (debounced 1.5 s) calls `pushDirty()`, which finds all `_dirty` records and
    `upsert`s them to Supabase (`onConflict: id`).
 4. On success, clears `_dirty`.
 
 **Reconciliation flow (read):**
-1. On login and on interval, pull all Supabase rows where `updated_at > lastPullAt` for this user.
-2. For each remote row, compare to the local row by `updatedAt`. **Last-write-wins**: the higher
+1. On login, `SyncContext` calls `syncNow(userId)` = `pushDirty()` then `pullAll(userId)`.
+2. `pullAll` fetches every row for the user from each entity table.
+3. For each remote row, compare to the local row by `updatedAt`. **Last-write-wins**: the higher
    `updatedAt` survives. (Single user → effectively never contended.)
-3. Apply winners to Dexie. Update `lastPullAt`.
+4. Apply winners to Dexie. Dexie live queries update the UI reactively.
+5. Also fires on `window.online` event and every 5 minutes while the app is open.
 
 **Conflict policy.** Last-write-wins by `updatedAt`, whole-record. Field-level merging is
 unnecessary for a single user and adds complexity for no benefit. Document it and move on.
+
+**Push resilience:**
+- Before pushing, `repairOrphanedFKs()` scans venues for `venue_group_id` values whose parent
+  group no longer exists in local Dexie (from prior hard-deletes) and nulls them out so the venue
+  can sync without violating the FK constraint.
+- If a bulk upsert fails (e.g., FK constraint on a single record), the engine retries each record
+  individually. Valid records are committed; only the truly broken records are skipped and logged.
+
+**Sync status visibility (`SyncContext`):**
+`SyncProvider` wraps the app and exposes `{ state, error, lastSyncAt, dirtyCount, forceSync }`.
+The Account settings tab shows the live sync state (idle / syncing / success / error), last sync
+time, a count of unsynced records, any error text, and a **Sync now** button for manual forcing.
 
 ### 4.4 Why embed collections as JSONB (the schema decision that eases sync)
 
@@ -635,8 +649,12 @@ soft process to preserve session history integrity:
 
 **UX pattern for Settings lists:**
 - Each row is a full-width tap target — tapping anywhere opens the edit form inline above the list.
-- Swipe left on a row to reveal and trigger archive (with confirmation sheet).
-- The edit form also exposes an "Archive this item" button at the bottom for discoverability.
+- Swipe **left or right** on a row to reveal the archive action; a coloured reveal tracks the
+  swipe direction and triggers archive (with confirmation sheet) once past the threshold.
+- On non-touch devices (mouse/trackpad detected via `(hover: hover) and (pointer: fine)`), an
+  archive icon button appears on the right edge of the row on hover as a desktop fallback.
+- The Settings tab bar (`Venues / Games / Account / Backup`) is horizontally scrollable and
+  independent of the page scroll, so it never clips on narrow viewports.
 
 ## 15. Analytics Filter Persistence
 
