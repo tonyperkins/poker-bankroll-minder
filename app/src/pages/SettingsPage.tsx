@@ -19,13 +19,13 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col">
-      <div className="flex border-b border-[var(--color-border)] px-4">
+      <div className="flex border-b border-[var(--color-border)] overflow-x-auto scrollbar-none shrink-0">
         {tabs.map(t => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              'px-4 py-3 text-sm font-medium transition-colors border-b-2 -mb-px',
+              'shrink-0 px-4 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap',
               tab === t.id
                 ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
                 : 'border-transparent text-[var(--color-text-muted)]'
