@@ -1,0 +1,22 @@
+node_modules
+dist
+dist-ssr
+dev-dist
+.git
+.gitignore
+*.log
+
+# Never bake local secrets into the image — VITE_* are passed as build args.
+.env
+.env.local
+*.local
+
+# Docker artifacts
+Dockerfile
+.dockerignore
+
+# Editor / OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
