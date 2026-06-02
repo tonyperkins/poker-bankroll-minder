@@ -125,12 +125,22 @@ interface SyncMeta {
 **Conflict policy.** Last-write-wins by `updatedAt`, whole-record. Field-level merging is
 unnecessary for a single user and adds complexity for no benefit. Document it and move on.
 
-**Push resilience:**
-- Before pushing, `repairOrphanedFKs()` scans venues for `venue_group_id` values whose parent
-  group no longer exists in local Dexie (from prior hard-deletes) and nulls them out so the venue
-  can sync without violating the FK constraint.
-- If a bulk upsert fails (e.g., FK constraint on a single record), the engine retries each record
-  individually. Valid records are committed; only the truly broken records are skipped and logged.
+**Push resilience (three layers):**
+- **`repairOrphanedFKs()`** — before each push cycle, scans venues for `venue_group_id` values whose
+  parent group no longer exists in local Dexie (from prior hard-deletes) and nulls them out so the
+  venue can sync without violating the FK constraint.
+- **`ensureParentsDirty()`** — before each push cycle, walks every dirty child record (sessions,
+  venues, transactions) and ensures the parent records they reference via FK (venue, game_config,
+  venue_group) are also marked `_dirty = true`. This catches parents that were created locally but
+  never had `_dirty` set (e.g. imported records), so they are pushed first in dependency order
+  before their children are attempted.
+- **FK-ordered push with guard** — entities are pushed in dependency order
+  (venue_group → venue → game_config → transaction → session). Within each entity push, a
+  per-record guard checks: if a parent FK was *attempted this cycle* (dirty) but did *not*
+  successfully land in Supabase, the child record is deferred to the next cycle rather than
+  attempted and failing. If the parent was already clean (previously synced), the child is pushed
+  normally. If a bulk upsert still fails, the engine retries per-record; on FK violation it calls
+  `reMarkParentsDirty()` to re-dirty the referenced parent for the next cycle.
 
 **Sync status visibility (`SyncContext`):**
 `SyncProvider` wraps the app and exposes `{ state, error, lastSyncAt, dirtyCount, forceSync }`.
