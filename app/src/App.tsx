@@ -7,7 +7,7 @@ import { SettingsPage } from '@/pages/SettingsPage'
 import { SignInPage } from '@/pages/SignInPage'
 import { TransactionsPage } from '@/pages/TransactionsPage'
 import { useAuth } from '@/lib/auth'
-import { useBootstrap } from '@/hooks/useBootstrap'
+import { SyncProvider } from '@/lib/SyncContext'
 import { useVenues } from '@/hooks/useVenues'
 import { AddSessionFAB } from '@/pages/sessions/AddSessionFAB'
 import { NewSessionSheet } from '@/pages/sessions/NewSessionSheet'
@@ -168,8 +168,6 @@ function App() {
   const [showPlayedSheet, setShowPlayedSheet] = useState(false)
   const [quickFeeType, setQuickFeeType] = useState<'time_purchase' | 'membership' | null>(null)
 
-  useBootstrap()
-
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -265,4 +263,12 @@ function App() {
   )
 }
 
-export default App
+function AppWithSync() {
+  return (
+    <SyncProvider>
+      <App />
+    </SyncProvider>
+  )
+}
+
+export default AppWithSync
