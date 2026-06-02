@@ -2,9 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type LocalCashSession, type LocalTournamentSession, type LocalSession } from '@/lib/db'
 import { scheduleSync } from '@/lib/sync'
 import { useAuth } from '@/lib/auth'
+import { generateUUID } from '@/lib/uuid'
 import type { BuyIn, CashSession, SessionExpense, TournamentEntry, TournamentEntryType } from '@/types'
 
-function generateId() { return crypto.randomUUID() }
+function generateId() { return generateUUID() }
 function now() { return new Date().toISOString() }
 
 // ---------------------------------------------------------------------------

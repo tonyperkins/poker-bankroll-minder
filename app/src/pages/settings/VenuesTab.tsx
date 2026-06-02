@@ -4,10 +4,11 @@ import { useVenues, useVenueGroups, saveVenue, saveVenueGroup, archiveVenue, arc
 import { useAuth } from '@/lib/auth'
 import { cn, formatCurrency } from '@/lib/utils'
 import { parseCents, centsToInput } from '@/lib/money'
+import { generateUUID } from '@/lib/uuid'
 import type { Venue, VenueGroup } from '@/types'
 
 function generateId() {
-  return crypto.randomUUID()
+  return generateUUID()
 }
 
 // ── Venue Group Form ─────────────────────────────────────────────────────────

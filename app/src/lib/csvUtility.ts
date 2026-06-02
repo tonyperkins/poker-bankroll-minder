@@ -1,6 +1,7 @@
 import { db } from './db'
 import { scheduleSync } from './sync'
 import { toCents, toDollars } from './money'
+import { generateUUID } from './uuid'
 import type { SessionExpense } from '@/types'
 import type {
   LocalVenue,
@@ -108,7 +109,7 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       let resolvedVenueId = venueCache.get(rawLocation.toLowerCase())
       if (!resolvedVenueId) {
         const newVenue: LocalVenue = {
-          id: crypto.randomUUID(),
+          id: generateUUID(),
           userId,
           name: rawLocation,
           currency: 'USD',
@@ -129,7 +130,7 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
 
       if (!resolvedConfigId) {
         const newConfig: LocalGameConfig = {
-          id: crypto.randomUUID(),
+          id: generateUUID(),
           userId,
           gameFamily,
           bettingStructure,
@@ -155,19 +156,19 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       const notesVal = cols[idxNotes] || ''
 
       const rawExpenses: SessionExpense[] = expenseVal > 0
-        ? [{ id: crypto.randomUUID(), type: 'other', amount: expenseVal }]
+        ? [{ id: generateUUID(), type: 'other', amount: expenseVal }]
         : []
 
       if (isTournament) {
         const newTournSession: LocalTournamentSession = {
-          id: crypto.randomUUID(),
+          id: generateUUID(),
           userId,
           kind: 'tournament',
           venueId: resolvedVenueId,
           gameConfigId: resolvedConfigId,
           startedAt,
           endedAt,
-          entries: [{ id: crypto.randomUUID(), type: 'initial', amount: buyInVal, occurredAt: startedAt }],
+          entries: [{ id: generateUUID(), type: 'initial', amount: buyInVal, occurredAt: startedAt }],
           payout: { amount: cashOutVal },
           expenses: rawExpenses,
           notes: notesVal || undefined,
@@ -178,14 +179,14 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
         await db.sessions.put(newTournSession)
       } else {
         const newSession: LocalCashSession = {
-          id: crypto.randomUUID(),
+          id: generateUUID(),
           userId,
           kind: 'cash',
           venueId: resolvedVenueId,
           gameConfigId: resolvedConfigId,
           startedAt,
           endedAt,
-          buyIns: [{ id: crypto.randomUUID(), amount: buyInVal, occurredAt: startedAt }],
+          buyIns: [{ id: generateUUID(), amount: buyInVal, occurredAt: startedAt }],
           expenses: rawExpenses,
           cashOut: cashOutVal,
           notes: notesVal || undefined,
