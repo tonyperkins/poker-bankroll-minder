@@ -40,20 +40,35 @@ const SEGMENTS: { id: FilterSegment; label: string }[] = [
   { id: 'cashgame', label: 'Cash' },
 ]
 
+const STORAGE_KEY = 'analytics_prefs'
+
+function loadPrefs(): { segment: FilterSegment; filters: FilterState } {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch { /* ignore */ }
+  return {
+    segment: 'all',
+    filters: { datePreset: 'all', startDate: '', endDate: '', venueId: '', gameConfigId: '', stakes: '' },
+  }
+}
+
 export function AnalyticsPage() {
-  const [segment, setSegment] = useState<FilterSegment>('all')
+  const [segment, setSegmentRaw] = useState<FilterSegment>(() => loadPrefs().segment)
+  const [filters, setFiltersRaw] = useState<FilterState>(() => loadPrefs().filters)
   const [showFilters, setShowFilters] = useState(false)
   const gameConfigs = useAllGameConfigs()
   const venues = useAllVenues()
 
-  const [filters, setFilters] = useState<FilterState>({
-    datePreset: 'all',
-    startDate: '',
-    endDate: '',
-    venueId: '',
-    gameConfigId: '',
-    stakes: '',
-  })
+  function setSegment(s: FilterSegment) {
+    setSegmentRaw(s)
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ segment: s, filters })) } catch { /* ignore */ }
+  }
+
+  function setFilters(f: FilterState) {
+    setFiltersRaw(f)
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ segment, filters: f })) } catch { /* ignore */ }
+  }
 
   const openSession = useOpenCashSession()
   const openTournament = useOpenTournamentSession()
