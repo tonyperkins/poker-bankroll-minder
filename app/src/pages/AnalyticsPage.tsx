@@ -175,7 +175,7 @@ export function AnalyticsPage() {
           </button>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
-              Poker Bankroll Tracker
+              Poker Bankroll Minder
             </h1>
             <p className="text-[10px] font-semibold text-[#A1A1AA]">
               Pro Edition <span className="mx-1">·</span> Real-Time Stats
@@ -203,7 +203,7 @@ export function AnalyticsPage() {
             key={id}
             onClick={() => setSegment(id)}
             className={cn(
-              "rounded-lg py-1.5 text-center text-[10px] font-bold capitalize transition-all",
+              "rounded-lg py-1.5 text-center text-[15px] font-bold capitalize transition-all",
               segment === id
                 ? "bg-[#00A3FF] text-white shadow-md scale-[1.02]"
                 : "text-[#71717A] hover:text-[#A1A1AA]"
@@ -268,7 +268,7 @@ export function AnalyticsPage() {
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 10, right: 5, left: -20, bottom: 0 }}>
+              <AreaChart data={chartData} margin={{ top: 10, right: 8, left: 4, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorEarnings" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#00A3FF" stopOpacity={0.4}/>
@@ -276,16 +276,24 @@ export function AnalyticsPage() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#27272A" strokeOpacity={0.3} />
-                <XAxis 
-                  dataKey="date" 
-                  tickLine={false} 
-                  axisLine={false}
-                  tick={{ fill: '#71717A', fontSize: 10, fontWeight: 600 }}
-                />
-                <YAxis 
+                <XAxis
+                  dataKey="date"
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#71717A', fontSize: 10, fontWeight: 600 }}
+                  tick={{ fill: '#71717A', fontSize: 9, fontWeight: 600 }}
+                  interval={Math.max(0, Math.floor(chartData.length / 5) - 1)}
+                  minTickGap={40}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={48}
+                  tick={{ fill: '#71717A', fontSize: 9, fontWeight: 600 }}
+                  tickFormatter={(v: number) => {
+                    const dollars = v / 100
+                    if (Math.abs(dollars) >= 1000) return `$${(dollars / 1000).toFixed(1)}k`
+                    return `$${dollars.toFixed(0)}`
+                  }}
                 />
                 <Tooltip
                   content={({ active, payload }) => {
@@ -321,41 +329,34 @@ export function AnalyticsPage() {
 
       {/* Filtered Stats Section */}
       <div className="rounded-xl bg-[#1C1921] px-3 py-3 border border-white/5 shadow-md">
-        <p className="text-[9px] font-extrabold uppercase tracking-widest text-[#71717A] mb-2">
-          {segment === 'all' && !hasActiveFilters ? 'LIFETIME STATS' : 'FILTERED STATS'}
-        </p>
         <div className="grid grid-cols-3 gap-x-2 gap-y-2.5 text-left">
           <div>
-            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Sessions</p>
+            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">Sessions</p>
             <p className="text-sm font-extrabold mt-0.5 text-white">{filteredSessions.length}</p>
           </div>
           <div>
-            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Hours</p>
+            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">Hours</p>
             <p className="text-sm font-extrabold mt-0.5 text-white">{filteredHours.toFixed(1)}</p>
           </div>
           <div>
-            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Avg Buy-in</p>
+            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">Avg Buy-in</p>
             <p className="text-sm font-extrabold mt-0.5 text-white">
               {filteredAvgBuyIn === null ? '—' : formatCurrency(filteredAvgBuyIn)}
             </p>
           </div>
           <div>
-            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Hourly Rate</p>
-            <p className={`text-sm font-extrabold mt-0.5 ${
-              filteredHourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-            }`}>
+            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">Hourly Rate</p>
+            <p className={`text-sm font-extrabold mt-0.5 ${filteredHourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'}`}>
               {filteredHourlyRate >= 0 ? '+' : ''}{formatCurrency(filteredHourlyRate)}/hr
             </p>
           </div>
           <div>
-            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">Win Rate</p>
+            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">Win Rate</p>
             <p className="text-sm font-extrabold mt-0.5 text-white">{fmtPct(filteredWinRate)}</p>
           </div>
           <div>
-            <p className="text-[9px] font-bold text-[#71717A] tracking-wide">BB / Hour</p>
-            <p className={`text-sm font-extrabold mt-0.5 ${
-              filteredBbPerHour === null ? 'text-white' : filteredBbPerHour >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-            }`}>
+            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">BB / Hour</p>
+            <p className={`text-sm font-extrabold mt-0.5 ${filteredBbPerHour === null ? 'text-white' : filteredBbPerHour >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'}`}>
               {fmtBb(filteredBbPerHour)}
             </p>
           </div>
