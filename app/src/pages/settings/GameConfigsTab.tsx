@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Plus, ChevronRight, Archive } from 'lucide-react'
+import { Plus, Archive } from 'lucide-react'
 import { useGameConfigs, saveGameConfig, archiveGameConfig } from '@/hooks/useGameConfigs'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
 import { generateUUID } from '@/lib/uuid'
+import { db } from '@/lib/db'
 import type { GameConfig, GameFamily, BettingStructure } from '@/types'
+import { SwipeToArchive } from './SwipeToArchive'
 
 function generateId() { return generateUUID() }
 
@@ -113,16 +115,74 @@ function GameConfigForm({ initial, userId, onSave, onCancel }: GameConfigFormPro
   )
 }
 
+interface ArchivePending {
+  config: GameConfig
+  sessionCount: number
+}
+
+function ArchiveConfirmDialog({ config, sessionCount, onConfirm, onCancel }: ArchivePending & { onConfirm: () => void; onCancel: () => void }) {
+  const label = deriveGameLabel(config)
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4" onClick={onCancel}>
+      <div
+        className="w-full max-w-md rounded-2xl bg-[#1C1C24] p-5 flex flex-col gap-4 animate-in slide-in-from-bottom-4 duration-200"
+        onClick={e => e.stopPropagation()}
+      >
+        <div>
+          <p className="text-base font-bold text-white">Archive "{label}"?</p>
+          {sessionCount > 0 ? (
+            <p className="text-sm text-[#A1A1AA] mt-1">
+              This game config has <span className="text-white font-semibold">{sessionCount} session{sessionCount !== 1 ? 's' : ''}</span>. Archiving hides it from active lists but all session history is preserved.
+            </p>
+          ) : (
+            <p className="text-sm text-[#A1A1AA] mt-1">It will be hidden from active lists. No sessions are attached.</p>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <button onClick={onCancel} className="btn-secondary flex-1">Cancel</button>
+          <button
+            onClick={onConfirm}
+            className="flex-1 rounded-xl bg-orange-500/20 text-orange-400 font-semibold py-2.5 text-sm hover:bg-orange-500/30 transition-colors"
+          >
+            Archive
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function GameConfigsTab() {
   const { user } = useAuth()
   const configs = useGameConfigs()
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<GameConfig | null>(null)
+  const [archivePending, setArchivePending] = useState<ArchivePending | null>(null)
+
+  async function requestArchive(c: GameConfig) {
+    const count = await db.sessions.where('gameConfigId').equals(c.id).count()
+    setArchivePending({ config: c, sessionCount: count })
+  }
+
+  async function confirmArchive() {
+    if (!archivePending) return
+    await archiveGameConfig(archivePending.config.id)
+    setArchivePending(null)
+    if (editing?.id === archivePending.config.id) setEditing(null)
+  }
 
   if (!user) return null
 
   return (
     <div className="flex flex-col gap-4">
+      {archivePending && (
+        <ArchiveConfirmDialog
+          {...archivePending}
+          onConfirm={confirmArchive}
+          onCancel={() => setArchivePending(null)}
+        />
+      )}
+
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">Game Configs</h2>
         <button onClick={() => { setEditing(null); setShowForm(true) }} className="icon-btn">
@@ -138,12 +198,20 @@ export function GameConfigsTab() {
         />
       )}
       {editing && (
-        <GameConfigForm
-          initial={editing}
-          userId={user.id}
-          onSave={() => setEditing(null)}
-          onCancel={() => setEditing(null)}
-        />
+        <div className="flex flex-col gap-2">
+          <GameConfigForm
+            initial={editing}
+            userId={user.id}
+            onSave={() => setEditing(null)}
+            onCancel={() => setEditing(null)}
+          />
+          <button
+            onClick={() => requestArchive(editing)}
+            className="flex items-center gap-2 text-orange-400 text-sm font-medium px-1 py-1"
+          >
+            <Archive size={14} /> Archive this config
+          </button>
+        </div>
       )}
 
       {configs.length === 0 && !showForm ? (
@@ -151,11 +219,15 @@ export function GameConfigsTab() {
       ) : (
         <ul className="flex flex-col gap-2">
           {configs.map(c => (
-            <li key={c.id} className="list-row">
-              <span className="flex-1 text-sm font-medium">{deriveGameLabel(c)}</span>
-              <button onClick={() => { setShowForm(false); setEditing(c) }} className="icon-btn"><ChevronRight size={16} /></button>
-              <button onClick={() => archiveGameConfig(c.id)} className="icon-btn text-[var(--color-text-muted)]"><Archive size={16} /></button>
-            </li>
+            <SwipeToArchive key={c.id} onArchive={() => requestArchive(c)}>
+              <button
+                onClick={() => { setShowForm(false); setEditing(c) }}
+                className="list-row w-full text-left"
+              >
+                <span className="flex-1 text-sm font-medium">{deriveGameLabel(c)}</span>
+                <span className="text-[10px] text-[var(--color-text-muted)] pr-1">Tap to edit · Swipe to archive</span>
+              </button>
+            </SwipeToArchive>
           ))}
         </ul>
       )}

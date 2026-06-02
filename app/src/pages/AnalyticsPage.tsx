@@ -10,7 +10,6 @@ import { formatCurrency } from '@/lib/utils'
 import {
   winRate,
   averageBuyIn,
-  bbPerHour,
   tournamentROI,
   tournamentITM,
   profitByVenue,
@@ -177,7 +176,6 @@ export function AnalyticsPage() {
 
   const filteredWinRate = winRate(filteredSessions)
   const filteredAvgBuyIn = averageBuyIn(filteredSessions)
-  const filteredBbPerHour = bbPerHour(filteredSessions, configsById)
 
   const filteredTournaments = filteredSessions.filter((s) => s.kind === 'tournament')
   const roi = tournamentROI(filteredSessions)
@@ -190,7 +188,6 @@ export function AnalyticsPage() {
   const fmtPct = (frac: number | null) => (frac === null ? '—' : `${(frac * 100).toFixed(0)}%`)
   const fmtSignedPct = (frac: number | null) =>
     frac === null ? '—' : `${frac >= 0 ? '+' : ''}${(frac * 100).toFixed(0)}%`
-  const fmtBb = (bb: number | null) => (bb === null ? '—' : `${bb >= 0 ? '+' : ''}${bb.toFixed(1)} BB/hr`)
 
   const hasActiveFilters = filters.datePreset !== 'all' || !!filters.venueId || !!filters.gameConfigId || !!filters.stakes
 
@@ -206,9 +203,6 @@ export function AnalyticsPage() {
             <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
               Poker Bankroll Minder
             </h1>
-            <p className="text-[10px] font-semibold text-[#A1A1AA]">
-              Pro Edition <span className="mx-1">·</span> Real-Time Stats
-            </p>
           </div>
         </div>
         <button 
