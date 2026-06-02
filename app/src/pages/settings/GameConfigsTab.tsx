@@ -3,9 +3,10 @@ import { Plus, ChevronRight, Archive } from 'lucide-react'
 import { useGameConfigs, saveGameConfig, archiveGameConfig } from '@/hooks/useGameConfigs'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
+import { generateUUID } from '@/lib/uuid'
 import type { GameConfig, GameFamily, BettingStructure } from '@/types'
 
-function generateId() { return crypto.randomUUID() }
+function generateId() { return generateUUID() }
 
 const GAME_FAMILIES: { value: GameFamily; label: string }[] = [
   { value: 'holdem', label: "Hold'em" },
