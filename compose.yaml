@@ -3,12 +3,15 @@ services:
     build:
       context: ./app
       dockerfile: Dockerfile
-    # Runtime env vars injected at container startup by the entrypoint script.
-    # Locally: loaded from app/.env.local (same file Vite uses — one source of truth).
-    # Production: Dockhand passes VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY directly.
+    # Credentials are injected at runtime, never baked into the image.
+    # Local dev: vars are sourced from app/.env.local via env_file.
+    # Dockhand: vars are set in the Dockhand UI and interpolated via ${VAR} below.
     env_file:
       - path: ./app/.env.local
         required: false
+    environment:
+      VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+      VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
     image: poker-bankroll-minder:latest
     container_name: pbm-web
     restart: unless-stopped
