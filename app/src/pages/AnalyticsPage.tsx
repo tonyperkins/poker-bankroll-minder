@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Menu, Filter } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useOpenCashSession } from '@/hooks/useSessions'
 import { useCashSessions } from '@/hooks/useSessions'
 import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
@@ -35,7 +35,6 @@ import {
 import { cn } from '@/lib/utils'
 
 export function AnalyticsPage() {
-  const [showFilterBar, setShowFilterBar] = useState(false)
   const { filters, hasActiveFilters, hasAdvanced } = useGlobalFilters()
 
   const openSession    = useOpenCashSession()
@@ -116,34 +115,18 @@ export function AnalyticsPage() {
       {/* ── Sticky header ─────────────────────────────────────────────────── */}
       <div className="sticky top-0 z-10 bg-[var(--color-background)] flex flex-col gap-3 px-4 pt-5 pb-3">
 
-        {/* Title + funnel toggle */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button className="icon-btn text-white hover:bg-white/10">
-              <Menu size={24} />
-            </button>
-            <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
-              Poker Bankroll Minder
-            </h1>
-          </div>
-          <button
-            onClick={() => setShowFilterBar(v => !v)}
-            className={cn(
-              'relative p-2 rounded-xl transition-colors',
-              showFilterBar || hasActiveFilters
-                ? 'text-[#00A3FF] bg-[#00A3FF]/10'
-                : 'text-[#71717A] hover:text-[#A1A1AA]'
-            )}
-          >
-            <Filter size={20} />
-            {hasActiveFilters && !showFilterBar && (
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#00A3FF]" />
-            )}
+        {/* Title */}
+        <div className="flex items-center gap-3">
+          <button className="icon-btn text-white hover:bg-white/10">
+            <Menu size={24} />
           </button>
+          <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
+            Poker Bankroll Minder
+          </h1>
         </div>
 
-        {/* Filter bar — toggled by funnel */}
-        {showFilterBar && <SessionFilterBar />}
+        {/* Filter bar — always visible */}
+        <SessionFilterBar />
       </div>
 
       {/* ── Page body ─────────────────────────────────────────────────────── */}
