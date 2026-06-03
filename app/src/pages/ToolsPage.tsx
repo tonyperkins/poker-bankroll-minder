@@ -44,43 +44,33 @@ function evaluate5CardHand(cards: Card[]): number {
     straightHigh = ranks[0];
   } else if (ranks[0] === 14 && ranks[1] === 5 && ranks[2] === 4 && ranks[3] === 3 && ranks[4] === 2) {
     isStraight = true;
-    straightHigh = 5;
+    straightHigh = 5; // wheel
   }
 
   const counts: Record<number, number> = {};
-  for (const r of ranks) {
-    counts[r] = (counts[r] || 0) + 1;
-  }
+  for (const r of ranks) counts[r] = (counts[r] || 0) + 1;
 
   const freq = Object.entries(counts)
     .map(([rank, count]) => ({ rank: Number(rank), count }))
     .sort((a, b) => b.count - a.count || b.rank - a.rank);
 
-  if (isFlush && isStraight) {
-    return 8000000 + straightHigh; // Straight Flush
-  }
-  if (freq[0].count === 4) {
-    return 7000000 + freq[0].rank * 15 + freq[1].rank; // Quads
-  }
-  if (freq[0].count === 3 && freq[1].count === 2) {
-    return 6000000 + freq[0].rank * 15 + freq[1].rank; // Full House
-  }
-  if (isFlush) {
-    return 5000000 + ranks[0] * 50625 + ranks[1] * 3375 + ranks[2] * 225 + ranks[3] * 15 + ranks[4]; // Flush
-  }
-  if (isStraight) {
-    return 4000000 + straightHigh; // Straight
-  }
-  if (freq[0].count === 3) {
-    return 3000000 + freq[0].rank * 225 + freq[1].rank * 15 + freq[2].rank; // Trips
-  }
-  if (freq[0].count === 2 && freq[1].count === 2) {
-    return 2000000 + freq[0].rank * 225 + freq[1].rank * 15 + freq[2].rank; // Two Pair
-  }
-  if (freq[0].count === 2) {
-    return 1000000 + freq[0].rank * 3375 + freq[1].rank * 225 + freq[2].rank * 15 + freq[3].rank; // One Pair
-  }
-  return ranks[0] * 50625 + ranks[1] * 3375 + ranks[2] * 225 + ranks[3] * 15 + ranks[4]; // High Card
+  // Use base-15 powers so every kicker slot is independent
+  // Max rank = 14; 14^5 = 537,824 — well within safe integer range
+  const B = 15; // base
+  if (isFlush && isStraight) return 8_000_000 + straightHigh;
+  if (freq[0].count === 4)  return 7_000_000 + freq[0].rank * B + freq[1].rank;
+  if (freq[0].count === 3 && freq[1].count === 2)
+    return 6_000_000 + freq[0].rank * B + freq[1].rank;
+  if (isFlush)
+    return 5_000_000 + ranks[0] * B**4 + ranks[1] * B**3 + ranks[2] * B**2 + ranks[3] * B + ranks[4];
+  if (isStraight) return 4_000_000 + straightHigh;
+  if (freq[0].count === 3)
+    return 3_000_000 + freq[0].rank * B**2 + freq[1].rank * B + freq[2].rank;
+  if (freq[0].count === 2 && freq[1].count === 2)
+    return 2_000_000 + freq[0].rank * B**2 + freq[1].rank * B + freq[2].rank;
+  if (freq[0].count === 2)
+    return 1_000_000 + freq[0].rank * B**3 + freq[1].rank * B**2 + freq[2].rank * B + freq[3].rank;
+  return ranks[0] * B**4 + ranks[1] * B**3 + ranks[2] * B**2 + ranks[3] * B + ranks[4];
 }
 
 function evaluate7CardHand(cards: Card[]): number {
@@ -107,7 +97,7 @@ function evaluate7CardHand(cards: Card[]): number {
 function runMonteCarlo(
   boardCards: Card[],
   playerHands: Card[][],
-  iterations = 1500
+  iterations = 10_000
 ): { wins: number; ties: number; count: number }[] {
   const numPlayers = playerHands.length;
   const results = Array.from({ length: numPlayers }, () => ({ wins: 0, ties: 0 }));
@@ -115,45 +105,37 @@ function runMonteCarlo(
   const suits: ('s' | 'h' | 'd' | 'c')[] = ['s', 'h', 'd', 'c'];
   const fullDeck: Card[] = [];
   for (let r = 2; r <= 14; r++) {
-    for (const s of suits) {
-      fullDeck.push({ rank: r, suit: s });
-    }
+    for (const s of suits) fullDeck.push({ rank: r, suit: s });
   }
 
   const knownCards = new Set<string>();
-  for (const c of boardCards) {
-    knownCards.add(`${c.rank}${c.suit}`);
-  }
+  for (const c of boardCards) knownCards.add(`${c.rank}${c.suit}`);
   for (const hand of playerHands) {
-    for (const c of hand) {
-      knownCards.add(`${c.rank}${c.suit}`);
-    }
+    for (const c of hand) knownCards.add(`${c.rank}${c.suit}`);
   }
 
   const remainingDeck = fullDeck.filter(c => !knownCards.has(`${c.rank}${c.suit}`));
+  const deckLen = remainingDeck.length;
 
   for (let iter = 0; iter < iterations; iter++) {
     const needed = 5 - boardCards.length;
+    // Correct partial Fisher-Yates: draw `needed` cards from front of shuffled remainder
     const deckCopy = [...remainingDeck];
-    const completedBoard = [...boardCards];
-
-    // Partial shuffle to draw needed cards
     for (let i = 0; i < needed; i++) {
-      const randIdx = Math.floor(Math.random() * (deckCopy.length - i));
-      const temp = deckCopy[deckCopy.length - 1 - i];
-      deckCopy[deckCopy.length - 1 - i] = deckCopy[randIdx];
+      // Pick a random undrawn position (from i..deckLen-1) and swap to position i
+      const randIdx = i + Math.floor(Math.random() * (deckLen - i));
+      const temp = deckCopy[i];
+      deckCopy[i] = deckCopy[randIdx];
       deckCopy[randIdx] = temp;
-      completedBoard.push(deckCopy[deckCopy.length - 1 - i]);
     }
+    const completedBoard = [...boardCards, ...deckCopy.slice(0, needed)];
 
     let maxRank = -1;
     let winners: number[] = [];
 
     for (let p = 0; p < numPlayers; p++) {
-      const playerHand = playerHands[p];
-      const sevenCards = [...playerHand, ...completedBoard];
+      const sevenCards = [...playerHands[p], ...completedBoard];
       const rank = evaluate7CardHand(sevenCards);
-
       if (rank > maxRank) {
         maxRank = rank;
         winners = [p];
@@ -165,17 +147,11 @@ function runMonteCarlo(
     if (winners.length === 1) {
       results[winners[0]].wins++;
     } else {
-      for (const w of winners) {
-        results[w].ties++;
-      }
+      for (const w of winners) results[w].ties++;
     }
   }
 
-  return results.map(r => ({
-    wins: r.wins,
-    ties: r.ties,
-    count: iterations
-  }));
+  return results.map(r => ({ wins: r.wins, ties: r.ties, count: iterations }));
 }
 
 // ── Deal Payout Calculators ───────────────────────────────────────────────────
