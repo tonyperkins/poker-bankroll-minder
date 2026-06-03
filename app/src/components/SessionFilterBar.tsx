@@ -62,7 +62,7 @@ function presetToDates(id: DateRangePreset): { startDate: string; endDate: strin
 // ── Component ──────────────────────────────────────────────────────────────
 
 export function SessionFilterBar() {
-  const { filters, setFilters, resetFilters, hasActiveFilters } = useGlobalFilters()
+  const { filters, setFilters, resetFilters } = useGlobalFilters()
   const [showSheet, setShowSheet] = useState(false)
 
   // Temp state — only committed when "Apply" is tapped
@@ -160,8 +160,8 @@ export function SessionFilterBar() {
           )}
         </button>
 
-        {/* Quick clear — visible when any filter is active */}
-        {hasActiveFilters && (
+        {/* Quick clear — visible only when sheet-level filters (date/venue/stakes/game) are active */}
+        {badgeCount > 0 && (
           <button
             onClick={resetFilters}
             className="relative flex items-center justify-center w-11 h-11 rounded-xl bg-[#F87171]/10 text-[#F87171] hover:bg-[#F87171]/20 transition-all shrink-0"
