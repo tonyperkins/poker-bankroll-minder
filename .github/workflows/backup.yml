@@ -1,0 +1,48 @@
+name: Weekly Supabase Backup
+
+on:
+  schedule:
+    # Every Sunday at 06:00 UTC (midnight–1am CT depending on DST)
+    - cron: '0 6 * * 0'
+  # Allow running manually from the GitHub Actions tab at any time
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to commit the backup file back to the repo
+
+jobs:
+  backup:
+    name: Backup Supabase → backups/
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Use the default GITHUB_TOKEN — it has write access to this repo
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          # No npm install needed — script uses only Node built-ins + fetch (native in Node 18+)
+
+      - name: Run backup script
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/supabase-backup.mjs
+
+      - name: Commit and push backup
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add backups/
+          # Only commit if there's actually something new (idempotent on same-day re-runs)
+          if git diff --staged --quiet; then
+            echo "No changes to commit — backup already up to date."
+          else
+            git commit -m "chore: weekly Supabase backup $(date -u +%Y-%m-%d)"
+            git push
+          fi
