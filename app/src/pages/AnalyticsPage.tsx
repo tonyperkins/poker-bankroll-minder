@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Menu, Filter } from 'lucide-react'
-import { useCashSessions, useOpenCashSession } from '@/hooks/useSessions'
-import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
+import { Menu } from 'lucide-react'
+import { useOpenCashSession } from '@/hooks/useSessions'
+import { useOpenTournamentSession } from '@/hooks/useTournaments'
 import { useAllGameConfigs } from '@/hooks/useGameConfigs'
 import { useAllVenues } from '@/hooks/useVenues'
 import { sessionProfit, sessionDurationHours } from '@/types'
@@ -16,10 +16,11 @@ import {
   profitByGameFamily,
   profitByStake,
 } from '@/lib/analytics'
-import { AnalyticsFilterPanel, type FilterState, computePresetDates, type DateRangePreset } from './analytics/AnalyticsFilterPanel'
 import { ProfitBreakdownCard } from './analytics/ProfitBreakdownCard'
 import { ActiveSessionCard } from './sessions/ActiveSessionCard'
 import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
+import { SessionFilterBar } from '@/components/SessionFilterBar'
+import { useSessionFilters } from '@/hooks/useSessionFilters'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -31,99 +32,22 @@ import {
 } from 'recharts'
 import { cn } from '@/lib/utils'
 
-type FilterSegment = 'all' | 'tournament' | 'cashgame'
-
-const SEGMENTS: { id: FilterSegment; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'tournament', label: 'Tournament' },
-  { id: 'cashgame', label: 'Cash' },
-]
-
-const STORAGE_KEY = 'analytics_prefs'
-
-function loadPrefs(): { segment: FilterSegment; filters: FilterState } {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw)
-  } catch { /* ignore */ }
-  return {
-    segment: 'all',
-    filters: { datePreset: 'all', startDate: '', endDate: '', venueId: '', gameConfigId: '', stakes: '' },
-  }
-}
-
 export function AnalyticsPage() {
-  const [segment, setSegmentRaw] = useState<FilterSegment>(() => loadPrefs().segment)
-  const [filters, setFiltersRaw] = useState<FilterState>(() => loadPrefs().filters)
-  const [showFilters, setShowFilters] = useState(false)
-  const gameConfigs = useAllGameConfigs()
-  const venues = useAllVenues()
+  const {
+    filters,
+    setFilters,
+    resetFilters,
+    filteredSessions: filteredSessionsDesc,
+    hasAdvanced,
+  } = useSessionFilters('analytics_filters')
 
-  function setSegment(s: FilterSegment) {
-    setSegmentRaw(s)
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ segment: s, filters })) } catch { /* ignore */ }
-  }
-
-  function setFilters(f: FilterState) {
-    setFiltersRaw(f)
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ segment, filters: f })) } catch { /* ignore */ }
-  }
-
-  const openSession = useOpenCashSession()
+  const openSession    = useOpenCashSession()
   const openTournament = useOpenTournamentSession()
-  const cashSessions = useCashSessions()
-  const tournSessions = useTournamentSessions()
+  const gameConfigs    = useAllGameConfigs()
+  const venues         = useAllVenues()
 
-  // Combine, filter, and sort both session types chronologically
-  const allSessions = [...cashSessions, ...tournSessions]
-  const finishedSessions = allSessions.filter(s => !!s.endedAt)
-
-  // Resolve effective date bounds — derived presets take priority over raw strings
-  const effectiveDates = (() => {
-    const p = filters.datePreset
-    if (p !== 'custom' && p !== 'all') return computePresetDates(p)
-    return { startDate: filters.startDate, endDate: filters.endDate }
-  })()
-
-  const QUICK_PRESETS_LIST: { id: DateRangePreset; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: '1d', label: '1d' },
-    { id: '7d', label: '7d' },
-    { id: '30d', label: '30d' },
-    { id: '90d', label: '90d' },
-    { id: 'ytd', label: 'YTD' },
-  ]
-
-  const filteredSessions = finishedSessions
-    .filter(s => {
-      // 1. Segment Tabs filter
-      if (segment === 'tournament') return s.kind === 'tournament'
-      if (segment === 'cashgame') return s.kind === 'cash'
-      return true  // 'all'
-    })
-    .filter(s => {
-      // 2. Date Range
-      if (effectiveDates.startDate) {
-        const start = new Date(effectiveDates.startDate).getTime()
-        if (new Date(s.startedAt).getTime() < start) return false
-      }
-      if (effectiveDates.endDate) {
-        const end = new Date(effectiveDates.endDate).getTime() + (24 * 60 * 60 * 1000 - 1)
-        if (new Date(s.startedAt).getTime() > end) return false
-      }
-      // 3. Venue
-      if (filters.venueId && s.venueId !== filters.venueId) return false
-      // 4. Game Config
-      if (filters.gameConfigId && s.gameConfigId !== filters.gameConfigId) return false
-      // 5. Stakes
-      if (filters.stakes) {
-        const config = gameConfigs.find(c => c.id === s.gameConfigId)
-        if (!config) return false
-        if (`$${config.stakes[0]}/$${config.stakes[1]}` !== filters.stakes) return false
-      }
-      return true
-    })
-    .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime())
+  // Chart needs chronological order; hook returns newest-first
+  const filteredSessions = [...filteredSessionsDesc].reverse()
 
   // Generate running bankroll data points
   let currentCumulative = 0
@@ -192,62 +116,27 @@ export function AnalyticsPage() {
   const fmtSignedPct = (frac: number | null) =>
     frac === null ? '—' : `${frac >= 0 ? '+' : ''}${(frac * 100).toFixed(0)}%`
 
-  const hasActiveFilters = filters.datePreset !== 'all' || !!filters.venueId || !!filters.gameConfigId || !!filters.stakes
+  const hasActiveFilters = filters.datePreset !== 'all' || hasAdvanced
 
   return (
     <div className="flex flex-col gap-3 p-3">
-      {/* Target App Header */}
-      <div className="flex items-center justify-between mt-1">
-        <div className="flex items-center gap-3">
-          <button className="icon-btn text-white hover:bg-white/10">
-            <Menu size={24} />
-          </button>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
-              Poker Bankroll Minder
-            </h1>
-          </div>
-        </div>
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className={cn(
-            "p-2 rounded-lg transition-colors hover:bg-white/10 relative",
-            showFilters || hasActiveFilters ? "text-[#00A3FF]" : "text-[#71717A]"
-          )}
-        >
-          <Filter size={22} className="fill-current" />
-          {hasActiveFilters && (
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#00A3FF]" />
-          )}
+      {/* Header */}
+      <div className="flex items-center gap-3 mt-1">
+        <button className="icon-btn text-white hover:bg-white/10">
+          <Menu size={24} />
         </button>
+        <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
+          Poker Bankroll Minder
+        </h1>
       </div>
 
-      {/* Segment Selector — top of page */}
-      <div className="grid grid-cols-3 gap-1.5 bg-[#1C1C24] p-1 rounded-xl">
-        {SEGMENTS.map(({ id, label }) => (
-          <button
-            key={id}
-            onClick={() => setSegment(id)}
-            className={cn(
-              "rounded-lg py-1.5 text-center text-[15px] font-bold capitalize transition-all",
-              segment === id
-                ? "bg-[#00A3FF] text-white shadow-md scale-[1.02]"
-                : "text-[#71717A] hover:text-[#A1A1AA]"
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Filter Overlay panel */}
-      {showFilters && (
-        <AnalyticsFilterPanel
-          filters={filters}
-          onChange={setFilters}
-          onClose={() => setShowFilters(false)}
-        />
-      )}
+      {/* Filter bar */}
+      <SessionFilterBar
+        filters={filters}
+        onChange={setFilters}
+        onReset={resetFilters}
+        hasAdvanced={hasAdvanced}
+      />
 
       {/* Active Session Alert Banners */}
       {openSession && (
@@ -366,23 +255,7 @@ export function AnalyticsPage() {
           )}
         </div>
 
-        {/* Quick Date Filter Pills */}
-        <div className="flex gap-1.5 pt-1">
-          {QUICK_PRESETS_LIST.map(({ id, label }) => (
-            <button
-              key={id}
-              onClick={() => setFilters({ ...filters, datePreset: id, ...computePresetDates(id) })}
-              className={cn(
-                "flex-1 py-1 rounded-lg text-[15px] font-bold transition-all",
-                filters.datePreset === id
-                  ? "bg-[#00A3FF] text-white"
-                  : "bg-[#1C1C24] text-[#71717A] hover:text-white border border-white/5"
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {/* Quick Date Filter Pills — removed (now in SessionFilterBar above) */}
       </div>
 
       {/* Tournament metrics (shown when the filtered set has tournaments) */}
