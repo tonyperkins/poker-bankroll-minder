@@ -1,21 +1,24 @@
 /**
- * SessionFilterBar — shared filter UI used on both Home and Sessions tabs.
+ * SessionFilterBar
  *
  * Layout:
- *   Row 1: Format pills  All | Cash | Trny
- *   Row 2: Date strip    All | 1d | 7d | 30d | 90d | YTD | Custom  [⚙]
+ *   [ All | Cash | Trny ]  [filter icon]
  *
- * Reads/writes filter state directly from FilterContext — no props needed
- * for filter state. The gear icon opens an advanced bottom sheet (venue /
- * stakes / game type). "Custom" opens a date-range picker bottom sheet.
+ * The filter icon opens a single bottom sheet with:
+ *   • Date range section (named shortcuts + day pills + custom FROM/TO)
+ *   • Venue / Stakes / Game type
+ *
+ * Format pills are immediately reactive.
+ * Everything inside the sheet is committed on "Apply".
  */
 import { useState } from 'react'
-import { Settings2, X, CalendarRange } from 'lucide-react'
+import { SlidersHorizontal, X } from 'lucide-react'
 import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { deriveGameLabel } from '@/types'
 import { useGlobalFilters } from '@/lib/FilterContext'
-import type { FormatFilter } from '@/lib/FilterContext'
+import type { SessionFilterState, FormatFilter } from '@/lib/FilterContext'
+import { computePresetDates } from '@/pages/analytics/AnalyticsFilterPanel'
 import type { DateRangePreset } from '@/pages/analytics/AnalyticsFilterPanel'
 import { cn } from '@/lib/utils'
 
@@ -27,30 +30,43 @@ const FORMAT_PILLS: { id: FormatFilter; label: string }[] = [
   { id: 'tournament', label: 'Trny' },
 ]
 
-const DATE_PILLS: { id: DateRangePreset; label: string }[] = [
-  { id: 'all',    label: 'All'    },
-  { id: '1d',     label: '1d'     },
-  { id: '7d',     label: '7d'     },
-  { id: '30d',    label: '30d'    },
-  { id: '90d',    label: '90d'    },
-  { id: 'ytd',    label: 'YTD'   },
-  { id: 'custom', label: 'Custom' },
+const NAMED_SHORTCUTS: { id: DateRangePreset; label: string }[] = [
+  { id: 'all',        label: 'All'        },
+  { id: 'this_month', label: 'This month' },
+  { id: 'last_month', label: 'Last month' },
+  { id: 'this_year',  label: 'This year'  },
+  { id: 'last_year',  label: 'Last year'  },
 ]
 
-const PILL_ACTIVE = 'bg-[#00A3FF] text-white shadow-md'
-const PILL_INACT  = 'bg-[#1C1C24] text-[#71717A] hover:text-[#A1A1AA]'
+const DAY_PILLS: { id: DateRangePreset; label: string }[] = [
+  { id: '7d',  label: '7d'  },
+  { id: '30d', label: '30d' },
+  { id: '60d', label: '60d' },
+  { id: '90d', label: '90d' },
+]
+
+// ── Helper ─────────────────────────────────────────────────────────────────
+
+function presetToDates(id: DateRangePreset): { startDate: string; endDate: string } {
+  if (id === 'all') return { startDate: '', endDate: '' }
+  if (id === '60d') {
+    // computePresetDates doesn't have 60d so compute manually
+    const now = new Date()
+    const d   = new Date(now)
+    d.setDate(d.getDate() - 60)
+    return { startDate: d.toISOString().split('T')[0], endDate: now.toISOString().split('T')[0] }
+  }
+  return computePresetDates(id)
+}
 
 // ── Component ──────────────────────────────────────────────────────────────
 
 export function SessionFilterBar() {
-  const { filters, setFilters, resetFilters, hasAdvanced } = useGlobalFilters()
+  const { filters, setFilters, resetFilters } = useGlobalFilters()
+  const [showSheet, setShowSheet] = useState(false)
 
-  const [showAdvanced, setShowAdvanced]   = useState(false)
-  const [showCustom,   setShowCustom]     = useState(false)
-
-  // Temporary state for the custom date picker (committed on Apply)
-  const [tempStart, setTempStart] = useState(filters.startDate)
-  const [tempEnd,   setTempEnd]   = useState(filters.endDate)
+  // Temp state — only committed when "Apply" is tapped
+  const [temp, setTemp] = useState<SessionFilterState>(filters)
 
   const venues      = useVenues()
   const gameConfigs = useGameConfigs()
@@ -59,64 +75,65 @@ export function SessionFilterBar() {
     new Set(gameConfigs.map(c => `$${c.stakes[0]}/$${c.stakes[1]}`))
   )
 
-  const advancedCount = [filters.venueId, filters.gameConfigId, filters.stakes].filter(Boolean).length
+  // Badge: count non-default date/advanced filters on committed state
+  const badgeCount = [
+    filters.datePreset !== 'all' ? 1 : 0,
+    filters.venueId      ? 1 : 0,
+    filters.gameConfigId ? 1 : 0,
+    filters.stakes       ? 1 : 0,
+  ].reduce((a, b) => a + b, 0)
 
-  // ── Setters ──────────────────────────────────────────────────────────────
+  // ── Sheet helpers ─────────────────────────────────────────────────────────
 
-  function setFormat(format: FormatFilter) {
-    setFilters({ ...filters, format })
+  function openSheet() {
+    setTemp({ ...filters })
+    setShowSheet(true)
   }
 
-  function setDate(id: DateRangePreset) {
-    if (id === 'custom') {
-      // Pre-fill temp dates from current state or today
-      const today = new Date().toISOString().split('T')[0]
-      setTempStart(filters.startDate || today)
-      setTempEnd(filters.endDate     || today)
-      setShowCustom(true)
-      return
-    }
-    setFilters({ ...filters, datePreset: id, startDate: '', endDate: '' })
+  function applySheet() {
+    setFilters(temp)
+    setShowSheet(false)
   }
 
-  function applyCustom() {
-    setFilters({ ...filters, datePreset: 'custom', startDate: tempStart, endDate: tempEnd })
-    setShowCustom(false)
+  function resetSheet() {
+    resetFilters()
+    setShowSheet(false)
   }
 
-  function setAdvanced(key: string, value: string) {
-    setFilters({ ...filters, [key]: value })
+  function setTempPreset(id: DateRangePreset) {
+    const dates = presetToDates(id)
+    setTemp(t => ({ ...t, datePreset: id, startDate: dates.startDate, endDate: dates.endDate }))
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  function setTempCustomDate(field: 'startDate' | 'endDate', value: string) {
+    setTemp(t => ({ ...t, datePreset: 'custom', [field]: value }))
+  }
 
-  // Human-readable label for the custom date range (shown in pill when active)
-  const customLabel = (() => {
-    if (filters.datePreset !== 'custom' || !filters.startDate) return 'Custom'
-    const fmt = (s: string) => {
-      const d = new Date(s)
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    }
-    if (filters.endDate && filters.endDate !== filters.startDate) {
-      return `${fmt(filters.startDate)} – ${fmt(filters.endDate)}`
-    }
-    return fmt(filters.startDate)
-  })()
+  function setTempField(key: keyof SessionFilterState, value: string) {
+    setTemp(t => ({ ...t, [key]: value }))
+  }
+
+  // Derived display dates for the custom inputs
+  const displayStart = temp.startDate
+  const displayEnd   = temp.endDate
 
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        {/* Row 1: Format pills */}
-        <div className="grid grid-cols-3 gap-1.5 bg-[#1C1C24] p-1 rounded-xl">
+      {/* ── Main bar: format pills + filter icon ──────────────────────── */}
+      <div className="flex items-center gap-2">
+        {/* Format pills */}
+        <div className="flex-1 grid grid-cols-3 gap-1.5 bg-[#1C1C24] p-1 rounded-xl">
           {FORMAT_PILLS.map(({ id, label }) => (
             <button
               key={id}
-              onClick={() => setFormat(id)}
+              onClick={() => setFilters({ ...filters, format: id })}
               className={cn(
                 'rounded-lg py-1.5 text-center text-[15px] font-bold transition-all',
-                filters.format === id ? PILL_ACTIVE : 'text-[#71717A] hover:text-[#A1A1AA]'
+                filters.format === id
+                  ? 'bg-[#00A3FF] text-white shadow-md'
+                  : 'text-[#71717A] hover:text-[#A1A1AA]'
               )}
             >
               {label}
@@ -124,161 +141,111 @@ export function SessionFilterBar() {
           ))}
         </div>
 
-        {/* Row 2: Date strip + gear */}
-        <div className="flex items-center gap-1.5">
-          <div className="flex-1 flex gap-1.5 overflow-x-auto scrollbar-none">
-            {DATE_PILLS.map(({ id, label }) => (
-              <button
-                key={id}
-                onClick={() => setDate(id)}
-                className={cn(
-                  'shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition-all',
-                  filters.datePreset === id ? PILL_ACTIVE : PILL_INACT,
-                  // Wider pill for the custom range label
-                  id === 'custom' && filters.datePreset === 'custom' && filters.startDate
-                    ? 'max-w-[120px] truncate'
-                    : ''
-                )}
-              >
-                {id === 'custom' ? customLabel : label}
-              </button>
-            ))}
-          </div>
-
-          {/* Advanced filter gear */}
-          <button
-            onClick={() => setShowAdvanced(true)}
-            className={cn(
-              'relative shrink-0 flex items-center justify-center w-8 h-8 rounded-xl transition-all',
-              hasAdvanced
-                ? 'text-[#00A3FF] bg-[#00A3FF]/10'
-                : 'text-[#71717A] bg-[#1C1C24] hover:text-[#A1A1AA]'
-            )}
-            aria-label="Advanced filters"
-          >
-            <Settings2 size={15} />
-            {advancedCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#00A3FF] text-[9px] font-bold text-white leading-none">
-                {advancedCount}
-              </span>
-            )}
-          </button>
-        </div>
+        {/* Filter icon — same height as pill row */}
+        <button
+          onClick={openSheet}
+          className={cn(
+            'relative flex items-center justify-center w-11 h-11 rounded-xl transition-all shrink-0',
+            badgeCount > 0
+              ? 'text-[#00A3FF] bg-[#00A3FF]/10'
+              : 'text-[#71717A] bg-[#1C1C24] hover:text-[#A1A1AA]'
+          )}
+          aria-label="Open filters"
+        >
+          <SlidersHorizontal size={17} />
+          {badgeCount > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#00A3FF] text-[9px] font-bold text-white leading-none">
+              {badgeCount}
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* ── Custom date range picker ─────────────────────────────────────── */}
-      {showCustom && (
+      {/* ── Filter sheet ──────────────────────────────────────────────────── */}
+      {showSheet && (
         <>
-          <div className="fixed inset-0 z-50 bg-black/70" onClick={() => setShowCustom(false)} />
-          <div className="fixed inset-x-0 bottom-0 z-[60] rounded-t-2xl bg-[#13131A] border-t border-white/5 p-5 pb-10 shadow-2xl animate-in slide-in-from-bottom duration-200">
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-2">
-                <CalendarRange size={16} className="text-[#00A3FF]" />
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">Date Range</h3>
-              </div>
-              <button onClick={() => setShowCustom(false)} className="text-[#71717A] hover:text-white">
-                <X size={18} />
-              </button>
-            </div>
+          <div className="fixed inset-0 z-50 bg-black/70" onClick={() => setShowSheet(false)} />
+          <div className="fixed inset-x-0 bottom-0 z-[60] flex flex-col gap-5 rounded-t-2xl bg-[#13131A] border-t border-white/5 p-5 pb-10 shadow-2xl animate-in slide-in-from-bottom duration-200 max-h-[90dvh] overflow-y-auto">
 
-            <div className="grid grid-cols-2 gap-3 mb-5">
-              {/* From */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">From</label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    value={tempStart}
-                    max={tempEnd || undefined}
-                    onChange={e => setTempStart(e.target.value)}
-                    className="w-full rounded-xl bg-[#1C1C24] px-3 py-3 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none font-semibold"
-                  />
-                </div>
-              </div>
-
-              {/* To */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">To</label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    value={tempEnd}
-                    min={tempStart || undefined}
-                    onChange={e => setTempEnd(e.target.value)}
-                    className="w-full rounded-xl bg-[#1C1C24] px-3 py-3 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none font-semibold"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Quick shortcuts */}
-            <div className="flex gap-2 mb-5">
-              {[
-                { label: 'This month', fn: () => {
-                  const now = new Date()
-                  setTempStart(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0])
-                  setTempEnd(now.toISOString().split('T')[0])
-                }},
-                { label: 'Last month', fn: () => {
-                  const now = new Date()
-                  const start = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-                  const end   = new Date(now.getFullYear(), now.getMonth(), 0)
-                  setTempStart(start.toISOString().split('T')[0])
-                  setTempEnd(end.toISOString().split('T')[0])
-                }},
-                { label: 'This year', fn: () => {
-                  const now = new Date()
-                  setTempStart(`${now.getFullYear()}-01-01`)
-                  setTempEnd(now.toISOString().split('T')[0])
-                }},
-              ].map(({ label, fn }) => (
-                <button
-                  key={label}
-                  onClick={fn}
-                  className="flex-1 rounded-xl bg-[#1C1C24] px-2 py-2 text-[11px] font-bold text-[#8b92a9] hover:text-white hover:bg-white/5 transition-colors border border-white/5"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowCustom(false)}
-                className="flex-1 rounded-xl border border-white/10 py-3 text-sm font-bold text-[#71717A] hover:text-white transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={applyCustom}
-                disabled={!tempStart || !tempEnd}
-                className="flex-1 rounded-xl bg-[#00A3FF] py-3 text-sm font-bold text-white disabled:opacity-40 hover:bg-[#008CE0] transition-colors"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* ── Advanced filters bottom sheet ────────────────────────────────── */}
-      {showAdvanced && (
-        <>
-          <div className="fixed inset-0 z-50 bg-black/70" onClick={() => setShowAdvanced(false)} />
-          <div className="fixed inset-x-0 bottom-0 z-[60] flex flex-col gap-4 rounded-t-2xl bg-[#13131A] border-t border-white/5 p-5 pb-10 shadow-2xl animate-in slide-in-from-bottom duration-200">
+            {/* Sheet header */}
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider">Advanced Filters</h3>
-              <button onClick={() => setShowAdvanced(false)} className="text-[#71717A] hover:text-white">
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider">Filters</h3>
+              <button onClick={() => setShowSheet(false)} className="text-[#71717A] hover:text-white">
                 <X size={18} />
               </button>
             </div>
 
-            {/* Venue */}
+            {/* ── Date Range ───────────────────────────────────────────── */}
+            <div className="flex flex-col gap-3">
+              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Date Range</label>
+
+              {/* Named shortcuts */}
+              <div className="flex flex-wrap gap-2">
+                {NAMED_SHORTCUTS.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    onClick={() => setTempPreset(id)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-xl text-xs font-bold transition-all border',
+                      temp.datePreset === id
+                        ? 'bg-[#00A3FF] text-white border-transparent'
+                        : 'bg-[#1C1C24] text-[#71717A] border-white/5 hover:text-white'
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Day pills */}
+              <div className="flex gap-2">
+                {DAY_PILLS.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    onClick={() => setTempPreset(id)}
+                    className={cn(
+                      'flex-1 py-1.5 rounded-xl text-xs font-bold transition-all border',
+                      temp.datePreset === id
+                        ? 'bg-[#00A3FF] text-white border-transparent'
+                        : 'bg-[#1C1C24] text-[#71717A] border-white/5 hover:text-white'
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Custom date inputs */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">From</label>
+                  <input
+                    type="date"
+                    value={displayStart}
+                    max={displayEnd || undefined}
+                    onChange={e => setTempCustomDate('startDate', e.target.value)}
+                    className="w-full rounded-xl bg-[#1C1C24] px-3 py-2.5 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none font-semibold"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">To</label>
+                  <input
+                    type="date"
+                    value={displayEnd}
+                    min={displayStart || undefined}
+                    onChange={e => setTempCustomDate('endDate', e.target.value)}
+                    className="w-full rounded-xl bg-[#1C1C24] px-3 py-2.5 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none font-semibold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ── Venue ────────────────────────────────────────────────── */}
             <div className="flex flex-col gap-1.5">
               <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Venue</label>
               <select
-                value={filters.venueId}
-                onChange={e => setAdvanced('venueId', e.target.value)}
+                value={temp.venueId}
+                onChange={e => setTempField('venueId', e.target.value)}
                 className="w-full rounded-xl bg-[#1C1C24] p-3 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none"
               >
                 <option value="">All Venues</option>
@@ -286,12 +253,12 @@ export function SessionFilterBar() {
               </select>
             </div>
 
-            {/* Stakes */}
+            {/* ── Stakes ───────────────────────────────────────────────── */}
             <div className="flex flex-col gap-1.5">
               <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Blinds / Stakes</label>
               <select
-                value={filters.stakes}
-                onChange={e => setAdvanced('stakes', e.target.value)}
+                value={temp.stakes}
+                onChange={e => setTempField('stakes', e.target.value)}
                 className="w-full rounded-xl bg-[#1C1C24] p-3 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none"
               >
                 <option value="">All Stakes</option>
@@ -299,12 +266,12 @@ export function SessionFilterBar() {
               </select>
             </div>
 
-            {/* Game type */}
+            {/* ── Game type ────────────────────────────────────────────── */}
             <div className="flex flex-col gap-1.5">
               <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Game Type</label>
               <select
-                value={filters.gameConfigId}
-                onChange={e => setAdvanced('gameConfigId', e.target.value)}
+                value={temp.gameConfigId}
+                onChange={e => setTempField('gameConfigId', e.target.value)}
                 className="w-full rounded-xl bg-[#1C1C24] p-3 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none"
               >
                 <option value="">All Game Types</option>
@@ -312,20 +279,22 @@ export function SessionFilterBar() {
               </select>
             </div>
 
+            {/* ── Actions ──────────────────────────────────────────────── */}
             <div className="flex items-center justify-between pt-1">
               <button
-                onClick={() => { resetFilters(); setShowAdvanced(false) }}
+                onClick={resetSheet}
                 className="text-xs font-bold text-[#71717A] hover:text-white transition-colors py-2"
               >
-                Reset all filters
+                Reset all
               </button>
               <button
-                onClick={() => setShowAdvanced(false)}
-                className="rounded-xl bg-[#00A3FF] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#008CE0] transition-colors"
+                onClick={applySheet}
+                className="rounded-xl bg-[#00A3FF] px-8 py-3 text-sm font-bold text-white hover:bg-[#008CE0] transition-colors"
               >
-                Done
+                Apply
               </button>
             </div>
+
           </div>
         </>
       )}
