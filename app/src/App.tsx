@@ -17,7 +17,8 @@ import { saveTransaction } from '@/hooks/useTransactions'
 import { parseCents } from '@/lib/money'
 import { generateUUID } from '@/lib/uuid'
 import { PWAUpdatePrompt } from '@/components/PWAUpdatePrompt'
-import { X, DollarSign } from 'lucide-react'
+import { X, DollarSign, Palette } from 'lucide-react'
+import { useTheme, THEME_LABELS } from '@/hooks/useTheme'
 
 export interface QuickRecordFeeModalProps {
   type: 'time_purchase' | 'membership'
@@ -158,6 +159,8 @@ function App() {
   const { user, loading } = useAuth()
   const [tab, setTab] = useState<NavTab>('home')
   
+  const { theme, cycleTheme } = useTheme()
+
   // Slide Drawer trigger state
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [showFeesHistory, setShowFeesHistory] = useState(false)
@@ -204,6 +207,20 @@ function App() {
               >
                 <DollarSign size={18} className="text-[#8B5CF6]" />
                 <span>Club Fees Ledger</span>
+              </button>
+
+              {/* Theme cycle */}
+              <button
+                onClick={cycleTheme}
+                className="flex items-center gap-3.5 w-full rounded-xl bg-[#1C1C24] hover:bg-white/5 p-4 text-sm font-bold text-white transition-colors text-left"
+              >
+                <Palette size={18} className="text-[#00A3FF]" />
+                <div className="flex flex-col gap-0.5">
+                  <span>Theme</span>
+                  <span className="text-[10px] font-semibold text-[#71717A] uppercase tracking-wider">
+                    {THEME_LABELS[theme]}
+                  </span>
+                </div>
               </button>
             </div>
           </div>
