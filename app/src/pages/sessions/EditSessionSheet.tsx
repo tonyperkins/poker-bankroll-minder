@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { X, Trash2, Check } from 'lucide-react'
-import { closeCashSession, closeTournament, addBuyIn, addExpense, removeBuyIn, updateBuyIn, updateSessionTimes, updateExpenseAmount, removeExpense } from '@/hooks/useSessions'
+import { closeCashSession, closeTournament, addBuyIn, addExpense, removeBuyIn, updateBuyIn, updateSessionTimes, updateExpenseAmount, removeExpense, softDeleteSession } from '@/hooks/useSessions'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { parseCents, centsToInput } from '@/lib/money'
 import { sessionDurationHours } from '@/types'
@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 function toDatetimeLocal(iso: string) {
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 function fromDatetimeLocal(local: string) {
@@ -50,6 +50,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
   const [place, setPlace] = useState<string>(tournSession.payout?.place?.toString() ?? '')
   const [notes, setNotes] = useState(session.notes ?? '')
   const [saving, setSaving] = useState(false)
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false)
 
   // Datetime editing
   const [startedAt, setStartedAt] = useState(toDatetimeLocal(session.startedAt))
@@ -84,6 +85,13 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
     } else {
       await closeTournament(session.id, amount, place ? parseInt(place, 10) : undefined, notes || undefined)
     }
+    setSaving(false)
+    onClose()
+  }
+
+  async function handleDeleteConfirm() {
+    setSaving(true)
+    await softDeleteSession(session.id)
     setSaving(false)
     onClose()
   }
@@ -342,7 +350,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-[var(--color-text-muted)]">{isCash ? 'Cash out' : 'Payout'}</label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
+              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
               <input type="number" min="0" step="1" placeholder="0"
                 value={cashOut} onChange={e => setCashOut(e.target.value)}
                 className="input" style={{ paddingLeft: '1.75rem' }} />
@@ -357,9 +365,49 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
             </div>
           )}
           <input placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} className="input" />
-          <button type="submit" disabled={saving} className="btn-primary">
-            {saving ? 'Saving…' : 'Save Changes'}
-          </button>
+          <div className="flex gap-2.5">
+            <button type="submit" disabled={saving} className="btn-primary flex-1">
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-secondary flex-1"
+            >
+              Cancel
+            </button>
+          </div>
+
+          {showConfirmDelete ? (
+            <div className="flex items-center gap-3 mt-2 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 w-full animate-in fade-in duration-200">
+              <span className="text-xs text-[var(--color-red)] font-medium flex-1">Delete this session permanently?</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmDelete(false)}
+                  className="rounded-lg border border-white/10 text-white font-bold text-xs px-3 py-1.5 bg-white/5 hover:bg-white/10 active:scale-95 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteConfirm}
+                  disabled={saving}
+                  className="rounded-lg bg-[var(--color-red)] text-white font-bold text-xs px-3 py-1.5 hover:bg-[var(--color-red)]/90 active:scale-95 transition-all"
+                >
+                  {saving ? 'Deleting…' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowConfirmDelete(true)}
+              className="flex items-center gap-2 text-[var(--color-red)] text-sm font-medium px-1 py-1 mt-2 self-start hover:text-[var(--color-red)]/80 transition-colors"
+            >
+              <Trash2 size={14} /> Delete this session
+            </button>
+          )}
         </form>
       </div>
     </div>

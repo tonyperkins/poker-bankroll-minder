@@ -16,7 +16,7 @@ import {
   profitByGameFamily,
   profitByStake,
 } from '@/lib/analytics'
-import { AnalyticsFilterPanel, type FilterState } from './analytics/AnalyticsFilterPanel'
+import { AnalyticsFilterPanel, type FilterState, computePresetDates, type DateRangePreset } from './analytics/AnalyticsFilterPanel'
 import { ProfitBreakdownCard } from './analytics/ProfitBreakdownCard'
 import { ActiveSessionCard } from './sessions/ActiveSessionCard'
 import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
@@ -73,10 +73,26 @@ export function AnalyticsPage() {
   const openTournament = useOpenTournamentSession()
   const cashSessions = useCashSessions()
   const tournSessions = useTournamentSessions()
-  
+
   // Combine, filter, and sort both session types chronologically
   const allSessions = [...cashSessions, ...tournSessions]
   const finishedSessions = allSessions.filter(s => !!s.endedAt)
+
+  // Resolve effective date bounds — derived presets take priority over raw strings
+  const effectiveDates = (() => {
+    const p = filters.datePreset
+    if (p !== 'custom' && p !== 'all') return computePresetDates(p)
+    return { startDate: filters.startDate, endDate: filters.endDate }
+  })()
+
+  const QUICK_PRESETS_LIST: { id: DateRangePreset; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: '1d', label: '1d' },
+    { id: '7d', label: '7d' },
+    { id: '30d', label: '30d' },
+    { id: '90d', label: '90d' },
+    { id: 'ytd', label: 'YTD' },
+  ]
 
   const filteredSessions = finishedSessions
     .filter(s => {
@@ -86,38 +102,25 @@ export function AnalyticsPage() {
       return true  // 'all'
     })
     .filter(s => {
-      // 2. Custom Date Range Filters
-      if (filters.startDate) {
-        const start = new Date(filters.startDate).getTime()
-        const current = new Date(s.startedAt).getTime()
-        if (current < start) return false
+      // 2. Date Range
+      if (effectiveDates.startDate) {
+        const start = new Date(effectiveDates.startDate).getTime()
+        if (new Date(s.startedAt).getTime() < start) return false
       }
-      if (filters.endDate) {
-        const end = new Date(filters.endDate).getTime() + (24 * 60 * 60 * 1000 - 1) // include end day
-        const current = new Date(s.startedAt).getTime()
-        if (current > end) return false
+      if (effectiveDates.endDate) {
+        const end = new Date(effectiveDates.endDate).getTime() + (24 * 60 * 60 * 1000 - 1)
+        if (new Date(s.startedAt).getTime() > end) return false
       }
-
-      // 3. Location/Venue Filter
-      if (filters.venueId && s.venueId !== filters.venueId) {
-        return false
-      }
-
-      // 4. Game Config ID Filter
-      if (filters.gameConfigId && s.gameConfigId !== filters.gameConfigId) {
-        return false
-      }
-
-      // 5. Stakes Filter (blinds match)
+      // 3. Venue
+      if (filters.venueId && s.venueId !== filters.venueId) return false
+      // 4. Game Config
+      if (filters.gameConfigId && s.gameConfigId !== filters.gameConfigId) return false
+      // 5. Stakes
       if (filters.stakes) {
         const config = gameConfigs.find(c => c.id === s.gameConfigId)
         if (!config) return false
-        const currentStakesLabel = `$${config.stakes[0]}/$${config.stakes[1]}`
-        if (currentStakesLabel !== filters.stakes) {
-          return false
-        }
+        if (`$${config.stakes[0]}/$${config.stakes[1]}` !== filters.stakes) return false
       }
-
       return true
     })
     .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime())
@@ -150,10 +153,10 @@ export function AnalyticsPage() {
   const xTicks = xTickIndices.map(i => chartData[i]?.ts).filter(Boolean)
 
   // Date Range labels
-  const startDateStr = chartData.length > 0 
+  const startDateStr = chartData.length > 0
     ? chartData[0].rawDate.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit', year: 'numeric' })
     : '—'
-  const endDateStr = chartData.length > 0 
+  const endDateStr = chartData.length > 0
     ? chartData[chartData.length - 1].rawDate.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit', year: 'numeric' })
     : '—'
 
@@ -205,7 +208,7 @@ export function AnalyticsPage() {
             </h1>
           </div>
         </div>
-        <button 
+        <button
           onClick={() => setShowFilters(!showFilters)}
           className={cn(
             "p-2 rounded-lg transition-colors hover:bg-white/10 relative",
@@ -258,22 +261,26 @@ export function AnalyticsPage() {
       <div className="rounded-xl bg-[#13131A] px-3 pt-3 pb-2 border border-white/5 shadow-xl flex flex-col gap-2">
         {/* Key stats bar above graph */}
         <div className="flex items-center justify-between">
-          <p className={`text-2xl font-extrabold tracking-tight ${
-            filteredProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-          }`}>
+          <p className={`text-2xl font-extrabold tracking-tight ${filteredProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+            }`}>
             {filteredProfit >= 0 ? '+' : ''}{formatCurrency(filteredProfit)}
           </p>
-          <div className="flex gap-4 text-right">
+          <div className="flex gap-3 text-right">
             <div>
               <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Win Rate</p>
               <p className="text-xs font-extrabold text-white">{fmtPct(filteredWinRate)}</p>
             </div>
             <div>
               <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">/hr</p>
-              <p className={`text-xs font-extrabold ${
-                filteredHourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-              }`}>
+              <p className={`text-xs font-extrabold ${filteredHourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+                }`}>
                 {filteredHourlyRate >= 0 ? '+' : ''}{formatCurrency(filteredHourlyRate)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Avg Buy-in</p>
+              <p className="text-xs font-extrabold text-white">
+                {filteredAvgBuyIn === null ? '—' : formatCurrency(filteredAvgBuyIn)}
               </p>
             </div>
           </div>
@@ -284,18 +291,18 @@ export function AnalyticsPage() {
         </div>
 
         {/* Recharts Area Chart */}
-        <div className="h-52 w-full">
+        <div className="h-[125px] w-full">
           {chartData.length === 0 ? (
             <div className="h-full w-full flex items-center justify-center border border-dashed border-white/10 rounded-xl">
               <p className="text-sm text-[#71717A]">Add some sessions to see your bankroll graph</p>
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height={208}>
-              <AreaChart data={chartData} margin={{ top: 10, right: 5, left: -20, bottom: 0 }}>
+            <ResponsiveContainer width="100%" height={125}>
+              <AreaChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorEarnings" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#00A3FF" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#00A3FF" stopOpacity={0.0}/>
+                    <stop offset="5%" stopColor="#00A3FF" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#00A3FF" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#27272A" strokeOpacity={0.3} />
@@ -310,12 +317,24 @@ export function AnalyticsPage() {
                   }}
                   tickLine={false}
                   axisLine={false}
+                  height={15}
                   tick={{ fill: '#71717A', fontSize: 10, fontWeight: 600 }}
                 />
-                <YAxis 
+                <YAxis
                   tickLine={false}
                   axisLine={false}
+                  width={45}
                   tick={{ fill: '#71717A', fontSize: 10, fontWeight: 600 }}
+                  tickFormatter={(val: number) => {
+                    const dollarVal = val / 100
+                    if (dollarVal === 0) return '0'
+                    const isNeg = dollarVal < 0
+                    const absVal = Math.abs(dollarVal)
+                    if (absVal >= 1000) {
+                      return `${isNeg ? '-' : ''}$${(absVal / 1000).toFixed(1)}k`
+                    }
+                    return `${isNeg ? '-' : ''}$${absVal.toFixed(0)}`
+                  }}
                 />
                 <Tooltip
                   content={({ active, payload }) => {
@@ -334,38 +353,35 @@ export function AnalyticsPage() {
                     return null
                   }}
                 />
-                <Area 
-                  type="monotone" 
-                  dataKey="earnings" 
-                  stroke="#00A3FF" 
+                <Area
+                  type="monotone"
+                  dataKey="earnings"
+                  stroke="#00A3FF"
                   strokeWidth={2.5}
-                  fillOpacity={1} 
-                  fill="url(#colorEarnings)" 
+                  fillOpacity={1}
+                  fill="url(#colorEarnings)"
                 />
               </AreaChart>
             </ResponsiveContainer>
           )}
         </div>
 
-      </div>
-
-      {/* Filtered Stats Section */}
-      <div className="rounded-xl bg-[#1C1921] px-3 py-3 border border-white/5 shadow-md">
-        <div className="grid grid-cols-3 gap-x-2 gap-y-2.5 text-left">
-          <div>
-            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">Sessions</p>
-            <p className="text-sm font-extrabold mt-0.5 text-white">{filteredSessions.length}</p>
-          </div>
-          <div>
-            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">Hours</p>
-            <p className="text-sm font-extrabold mt-0.5 text-white">{filteredHours.toFixed(1)}</p>
-          </div>
-          <div>
-            <p className="text-[12px] font-bold text-[#71717A] tracking-wide">Avg Buy-in</p>
-            <p className="text-sm font-extrabold mt-0.5 text-white">
-              {filteredAvgBuyIn === null ? '—' : formatCurrency(filteredAvgBuyIn)}
-            </p>
-          </div>
+        {/* Quick Date Filter Pills */}
+        <div className="flex gap-1.5 pt-1">
+          {QUICK_PRESETS_LIST.map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => setFilters({ ...filters, datePreset: id, ...computePresetDates(id) })}
+              className={cn(
+                "flex-1 py-1 rounded-lg text-[15px] font-bold transition-all",
+                filters.datePreset === id
+                  ? "bg-[#00A3FF] text-white"
+                  : "bg-[#1C1C24] text-[#71717A] hover:text-white border border-white/5"
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -378,9 +394,8 @@ export function AnalyticsPage() {
           <div className="grid grid-cols-3 gap-2 text-left">
             <div>
               <p className="text-[10px] font-bold text-[#71717A] tracking-wide">ROI</p>
-              <p className={`text-sm font-extrabold mt-0.5 ${
-                roi === null ? 'text-white' : roi >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-              }`}>
+              <p className={`text-sm font-extrabold mt-0.5 ${roi === null ? 'text-white' : roi >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+                }`}>
                 {fmtSignedPct(roi)}
               </p>
             </div>

@@ -2,8 +2,9 @@ import { X } from 'lucide-react'
 import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { deriveGameLabel } from '@/types'
+import { cn } from '@/lib/utils'
 
-export type DateRangePreset = 'all' | 'this_month' | 'last_month' | 'this_year' | 'last_year' | 'custom'
+export type DateRangePreset = 'all' | '1d' | '7d' | '30d' | '90d' | 'ytd' | 'this_month' | 'last_month' | 'this_year' | 'last_year' | 'custom'
 
 export interface FilterState {
   datePreset: DateRangePreset
@@ -20,40 +21,63 @@ interface AnalyticsFilterPanelProps {
   onClose: () => void
 }
 
+const QUICK_PRESETS: { id: DateRangePreset; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: '1d', label: '1d' },
+  { id: '7d', label: '7d' },
+  { id: '30d', label: '30d' },
+  { id: '90d', label: '90d' },
+  { id: 'ytd', label: 'YTD' },
+]
+
+export function computePresetDates(preset: DateRangePreset): { startDate: string; endDate: string } {
+  const now = new Date()
+  const today = now.toISOString().split('T')[0]
+  const daysAgo = (n: number) => {
+    const d = new Date(now)
+    d.setDate(d.getDate() - n)
+    return d.toISOString().split('T')[0]
+  }
+  switch (preset) {
+    case '1d':   return { startDate: daysAgo(1), endDate: today }
+    case '7d':   return { startDate: daysAgo(7), endDate: today }
+    case '30d':  return { startDate: daysAgo(30), endDate: today }
+    case '90d':  return { startDate: daysAgo(90), endDate: today }
+    case 'ytd':  return { startDate: `${now.getFullYear()}-01-01`, endDate: today }
+    case 'this_month': {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1)
+      return { startDate: start.toISOString().split('T')[0], endDate: today }
+    }
+    case 'last_month': {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      const end   = new Date(now.getFullYear(), now.getMonth(), 0)
+      return { startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0] }
+    }
+    case 'this_year': {
+      return { startDate: `${now.getFullYear()}-01-01`, endDate: today }
+    }
+    case 'last_year': {
+      const y = now.getFullYear() - 1
+      return { startDate: `${y}-01-01`, endDate: `${y}-12-31` }
+    }
+    case 'all':
+    case 'custom':
+    default:
+      return { startDate: '', endDate: '' }
+  }
+}
+
 export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFilterPanelProps) {
   const venues = useVenues()
   const configs = useGameConfigs()
 
   function updateFilter(key: keyof FilterState, value: string) {
     const updated = { ...filters, [key]: value }
-
-    // Auto-calculate start/end dates if a preset is selected
     if (key === 'datePreset') {
-      const now = new Date()
-      if (value === 'this_month') {
-        const start = new Date(now.getFullYear(), now.getMonth(), 1)
-        updated.startDate = start.toISOString().split('T')[0]
-        updated.endDate = now.toISOString().split('T')[0]
-      } else if (value === 'last_month') {
-        const start = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-        const end = new Date(now.getFullYear(), now.getMonth(), 0)
-        updated.startDate = start.toISOString().split('T')[0]
-        updated.endDate = end.toISOString().split('T')[0]
-      } else if (value === 'this_year') {
-        const start = new Date(now.getFullYear(), 0, 1)
-        updated.startDate = start.toISOString().split('T')[0]
-        updated.endDate = now.toISOString().split('T')[0]
-      } else if (value === 'last_year') {
-        const start = new Date(now.getFullYear() - 1, 0, 1)
-        const end = new Date(now.getFullYear() - 1, 11, 31)
-        updated.startDate = start.toISOString().split('T')[0]
-        updated.endDate = end.toISOString().split('T')[0]
-      } else if (value === 'all') {
-        updated.startDate = ''
-        updated.endDate = ''
-      }
+      const { startDate, endDate } = computePresetDates(value as DateRangePreset)
+      updated.startDate = startDate
+      updated.endDate = endDate
     }
-
     onChange(updated)
   }
 
@@ -76,48 +100,63 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Date Presets */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-[#71717A] uppercase tracking-wider">Date Range</label>
-          <select
-            value={filters.datePreset}
-            onChange={e => updateFilter('datePreset', e.target.value)}
-            className="w-full rounded-xl bg-[#1C1C24] p-3 text-sm text-white border border-white/5 focus:border-[#00A3FF] outline-none"
+      {/* Quick Date Preset Pills */}
+      <div className="flex flex-col gap-1.5">
+        <label className="text-xs font-bold text-[#71717A] uppercase tracking-wider">Date Range</label>
+        <div className="flex gap-1.5 flex-wrap">
+          {QUICK_PRESETS.map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => updateFilter('datePreset', id)}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
+                filters.datePreset === id
+                  ? "bg-[#00A3FF] text-white"
+                  : "bg-[#1C1C24] text-[#71717A] hover:text-white border border-white/5"
+              )}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            onClick={() => updateFilter('datePreset', 'custom')}
+            className={cn(
+              "px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
+              filters.datePreset === 'custom'
+                ? "bg-[#00A3FF] text-white"
+                : "bg-[#1C1C24] text-[#71717A] hover:text-white border border-white/5"
+            )}
           >
-            <option value="all">Lifetime (All Dates)</option>
-            <option value="this_month">This Month</option>
-            <option value="last_month">Last Month</option>
-            <option value="this_year">This Year</option>
-            <option value="last_year">Last Year</option>
-            <option value="custom">Custom Range...</option>
-          </select>
+            Custom…
+          </button>
         </div>
+      </div>
 
-        {/* Custom Dates */}
-        {filters.datePreset === 'custom' && (
-          <div className="grid grid-cols-2 gap-2 animate-in fade-in duration-200">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Start Date</label>
-              <input
-                type="date"
-                value={filters.startDate}
-                onChange={e => updateFilter('startDate', e.target.value)}
-                className="w-full rounded-xl bg-[#1C1C24] p-2.5 text-xs text-white border border-white/5 focus:border-[#00A3FF] outline-none"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">End Date</label>
-              <input
-                type="date"
-                value={filters.endDate}
-                onChange={e => updateFilter('endDate', e.target.value)}
-                className="w-full rounded-xl bg-[#1C1C24] p-2.5 text-xs text-white border border-white/5 focus:border-[#00A3FF] outline-none"
-              />
-            </div>
+      {/* Custom Dates */}
+      {filters.datePreset === 'custom' && (
+        <div className="grid grid-cols-2 gap-2 animate-in fade-in duration-200">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Start Date</label>
+            <input
+              type="date"
+              value={filters.startDate}
+              onChange={e => updateFilter('startDate', e.target.value)}
+              className="w-full rounded-xl bg-[#1C1C24] p-2.5 text-xs text-white border border-white/5 focus:border-[#00A3FF] outline-none"
+            />
           </div>
-        )}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">End Date</label>
+            <input
+              type="date"
+              value={filters.endDate}
+              onChange={e => updateFilter('endDate', e.target.value)}
+              className="w-full rounded-xl bg-[#1C1C24] p-2.5 text-xs text-white border border-white/5 focus:border-[#00A3FF] outline-none"
+            />
+          </div>
+        </div>
+      )}
 
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Location / Venue */}
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-bold text-[#71717A] uppercase tracking-wider">Location / Venue</label>
@@ -164,7 +203,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 mt-2">
+      <div className="flex justify-end gap-2 mt-1">
         <button
           onClick={() => {
             onChange({

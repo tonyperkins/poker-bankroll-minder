@@ -1,7 +1,7 @@
 import { db } from './db'
 import { scheduleSync } from './sync'
 import { toCents, toDollars } from './money'
-import { generateUUID } from './uuid'
+import { generateUUID, generateDeterministicUUID } from './uuid'
 import type { SessionExpense } from '@/types'
 import type {
   LocalVenue,
@@ -108,8 +108,9 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       // marked dirty; the sync engine pushes them.
       let resolvedVenueId = venueCache.get(rawLocation.toLowerCase())
       if (!resolvedVenueId) {
+        const venueId = generateDeterministicUUID('venue', `${userId}:${rawLocation.toLowerCase().trim()}`)
         const newVenue: LocalVenue = {
-          id: generateUUID(),
+          id: venueId,
           userId,
           name: rawLocation,
           currency: 'USD',
@@ -129,8 +130,9 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       let resolvedConfigId = configCache.get(key)
 
       if (!resolvedConfigId) {
+        const configId = generateDeterministicUUID('gameConfig', `${userId}:${gameFamily}:${bettingStructure}:${stakes[0]}:${stakes[1]}`)
         const newConfig: LocalGameConfig = {
-          id: generateUUID(),
+          id: configId,
           userId,
           gameFamily,
           bettingStructure,
@@ -155,20 +157,22 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
       const expenseVal = toCents(parseFloat(cols[idxExpenses]) || 0)
       const notesVal = cols[idxNotes] || ''
 
+      const sessionId = generateDeterministicUUID('session', `${userId}:${startedAt}:${isTournament ? 'tournament' : 'cash'}`)
+
       const rawExpenses: SessionExpense[] = expenseVal > 0
-        ? [{ id: generateUUID(), type: 'other', amount: expenseVal }]
+        ? [{ id: generateDeterministicUUID('expense', `${sessionId}:other`), type: 'other', amount: expenseVal }]
         : []
 
       if (isTournament) {
         const newTournSession: LocalTournamentSession = {
-          id: generateUUID(),
+          id: sessionId,
           userId,
           kind: 'tournament',
           venueId: resolvedVenueId,
           gameConfigId: resolvedConfigId,
           startedAt,
           endedAt,
-          entries: [{ id: generateUUID(), type: 'initial', amount: buyInVal, occurredAt: startedAt }],
+          entries: [{ id: generateDeterministicUUID('entry', `${sessionId}:initial`), type: 'initial', amount: buyInVal, occurredAt: startedAt }],
           payout: { amount: cashOutVal },
           expenses: rawExpenses,
           notes: notesVal || undefined,
@@ -179,14 +183,14 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
         await db.sessions.put(newTournSession)
       } else {
         const newSession: LocalCashSession = {
-          id: generateUUID(),
+          id: sessionId,
           userId,
           kind: 'cash',
           venueId: resolvedVenueId,
           gameConfigId: resolvedConfigId,
           startedAt,
           endedAt,
-          buyIns: [{ id: generateUUID(), amount: buyInVal, occurredAt: startedAt }],
+          buyIns: [{ id: generateDeterministicUUID('buyin', `${sessionId}:initial`), amount: buyInVal, occurredAt: startedAt }],
           expenses: rawExpenses,
           cashOut: cashOutVal,
           notes: notesVal || undefined,

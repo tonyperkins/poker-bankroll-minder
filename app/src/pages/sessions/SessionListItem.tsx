@@ -1,4 +1,4 @@
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, formatDuration } from '@/lib/utils'
 import { sessionProfit, sessionDurationHours } from '@/types'
 import { cn } from '@/lib/utils'
 import type { Session } from '@/types'
@@ -13,51 +13,68 @@ interface SessionListItemProps {
 export function SessionListItem({ session, venueName, gameLabel, onClick }: SessionListItemProps) {
   const profit = sessionProfit(session)
   const duration = sessionDurationHours(session)
+  const hourlyRate = (duration && duration > 0 && profit !== null) ? (profit / duration) : null
+
+  const startDate = new Date(session.startedAt)
+  const formattedDate = startDate.toLocaleDateString(undefined, { 
+    month: 'short', 
+    day: 'numeric',
+    year: 'numeric'
+  })
+
+  const isCash = session.kind === 'cash'
 
   return (
     <div 
       className={cn(
-        "flex w-full items-center justify-between rounded-xl bg-[#1E1E24]/60 p-4 border border-[var(--color-border)]/40 transition-colors active:bg-[#1E1E24]",
+        "w-full rounded-xl bg-[#1E1E24]/60 pt-3 pb-2.5 px-3.5 pl-3 border border-[var(--color-border)]/40 transition-colors active:bg-[#1E1E24] flex flex-col gap-1.5 text-left",
+        isCash ? "border-l-4 border-l-[#22c55e]" : "border-l-4 border-l-[#e6b65c]",
         onClick && "cursor-pointer"
       )} 
       onClick={onClick}
     >
-      <div className="flex flex-col gap-1.5 items-start">
-        <div className="flex items-center gap-2">
-          {/* Format/Stakes Label Badge */}
-          <span className="rounded bg-[#3F3F46]/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">
-            {session.kind}
-          </span>
-          <span className="text-xs font-semibold text-[#A1A1AA]">
-            {gameLabel ?? '—'}
-          </span>
-        </div>
-        <p className="text-base font-bold text-white tracking-wide">
-          {venueName ?? '—'}
-        </p>
-      </div>
+      {/* Row 1: Venue Title (Spans full width) */}
+      <h3 className="w-full text-base font-bold text-white tracking-wide truncate">
+        {venueName ?? '—'}
+      </h3>
 
-      <div className="text-right">
-        {session.endedAt && profit !== null ? (
-          <p className={cn(
-            'text-lg font-extrabold tracking-tight',
-            profit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-          )}>
-            {profit >= 0 ? '+' : ''}{formatCurrency(profit)}
+      {/* Rows 2 & 3: Columns below the venue */}
+      <div className="flex justify-between items-end w-full gap-4">
+        {/* Left Column: Game specs & duration/date */}
+        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <p className="text-xs font-semibold text-[#8b92a9] truncate">
+            {gameLabel ?? '—'}
           </p>
-        ) : (
-          <p className="text-sm font-semibold text-[#00A3FF]">Active</p>
-        )}
-        <div className="flex items-center justify-end gap-1.5 mt-0.5 text-xs text-[#71717A]">
-          <span>{new Date(session.startedAt).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', year: 'numeric' })}</span>
-          {duration !== null && (
+          <p className="text-xs font-semibold text-[#71717A] truncate">
+            {formattedDate}{duration !== null ? ` · ${formatDuration(duration)}` : ''}
+          </p>
+        </div>
+
+        {/* Right Column: Profit & hourly rate */}
+        <div className="text-right shrink-0 flex flex-col gap-0.5 justify-end">
+          {session.endedAt && profit !== null ? (
             <>
-              <span>·</span>
-              <span>{duration.toFixed(1)} hrs</span>
+              <span className={cn(
+                'text-lg font-extrabold tracking-tight leading-none',
+                profit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+              )}>
+                {profit >= 0 ? '+' : ''}{formatCurrency(profit)}
+              </span>
+              {hourlyRate !== null && (
+                <span className="text-xs text-[#8b92a9] font-semibold font-mono mt-0.5">
+                  {formatCurrency(hourlyRate)}/hr
+                </span>
+              )}
             </>
+          ) : (
+            <span className="text-sm font-bold text-[#00A3FF] leading-none">Active</span>
           )}
         </div>
       </div>
     </div>
   )
 }
+
+
+
+
