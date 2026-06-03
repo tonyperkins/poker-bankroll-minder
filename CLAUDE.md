@@ -7,8 +7,8 @@ multi-user-ready data model. Fast session entry is the product; everything serve
 
 - **`spec.md`** — the source of truth. Full data model, schema, sync architecture, screens,
   computed values, validation, MVP scope. Read it before writing code.
-- **`mockups.html`** — visual reference for the six core screens (dark, data-forward). Open in a
-  browser. Design direction, not pixel-spec.
+- **`mockups-deprecated.html`** — original visual reference for the six core screens (dark,
+  data-forward). Kept for historical context; the live app is the current design reference.
 
 ## Stack (resolved — do not relitigate)
 
@@ -20,9 +20,15 @@ Dexie.js (IndexedDB) · Supabase (Postgres + Auth + RLS) · Supabase magic-link 
 - **Dexie is the source of truth the UI reads and writes. Supabase is a replica.** The UI must
   NEVER await the network on the render or save path. A background engine reconciles Dexie↔Supabase.
 - **Client-generated UUIDv4 PKs** on every record → all writes are idempotent `upsert(onConflict:id)`.
-- **Last-write-wins** by `updatedAt`, whole-record. Single writer; no field-level merge, no CRDTs.
-  Do not add PowerSync/ElectricSQL — out of scope for a single-user, tiny dataset.
+- **Last-write-wins** by `updatedAt` (epoch-ms comparison), whole-record. Single writer; no
+  field-level merge, no CRDTs. Do not add PowerSync/ElectricSQL — out of scope for a single-user,
+  tiny dataset.
+- **Full reconciliation pull** — after upserting remote records, the pull removes local records that
+  no longer exist in Supabase (unless `_dirty`). This handles cross-device hard-deletes.
+- **Sync mutex** — a `_syncing` flag prevents overlapping sync cycles from interval/online/debounce.
 - **Soft deletes** via `deletedAt`. Never hard-delete client-side.
+- **CSV import idempotency** — `generateDeterministicUUID(namespace, key)` produces stable IDs so
+  re-importing the same CSV is a no-op. A pre-insert guard also skips existing IDs.
 - **`buyIns`, `entries`, `expenses` are JSONB columns on the `session` row** — not child tables.
   A session is one atomic syncable unit.
 - **RLS on every table**; client must set `user_id = auth.uid()` on insert (spec §6.2–6.3).

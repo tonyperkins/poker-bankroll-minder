@@ -120,10 +120,28 @@ interface SyncMeta {
 3. For each remote row, compare to the local row by `updatedAt`. **Last-write-wins**: the higher
    `updatedAt` survives. (Single user → effectively never contended.)
 4. Apply winners to Dexie. Dexie live queries update the UI reactively.
-5. Also fires on `window.online` event and every 5 minutes while the app is open.
+5. **Orphan reconciliation:** after upserting remote records, scan all local records for the user.
+   Any record whose `id` is not in the remote set **and** has `_dirty = false` is deleted from
+   Dexie. This handles hard-deletes performed on another device (e.g. "Wipe All" in Backup).
+   Records with `_dirty = true` are preserved — they are unsent offline creations.
+6. Also fires on `window.online` event and every 5 minutes while the app is open.
+
+**Timestamp normalization.** All `updatedAt` comparisons use epoch milliseconds
+(`new Date(ts).getTime()`) rather than string comparison. This avoids mismatches between JS ISO
+format (`"…Z"`) and PostgreSQL timestamptz format (`"…+00:00"`).
+
+**Sync mutex.** A module-level `_syncing` flag prevents overlapping `syncNow()` calls from the
+5-minute interval, the `online` event, and the `scheduleSync()` debounce timer. If a cycle is
+already running, subsequent calls are silently dropped.
 
 **Conflict policy.** Last-write-wins by `updatedAt`, whole-record. Field-level merging is
 unnecessary for a single user and adds complexity for no benefit. Document it and move on.
+
+**CSV import idempotency.** `importSessionsCSV()` uses `generateDeterministicUUID(namespace, key)`
+to derive stable IDs from the combination of `userId + startedAt + kind` (for sessions),
+`userId + venueName` (for venues), etc. Re-importing the same CSV produces the same IDs, so
+Dexie's `put()` overwrites rather than duplicating. A pre-insert guard also skips rows whose
+deterministic ID already exists in Dexie.
 
 **Push resilience (three layers):**
 - **`repairOrphanedFKs()`** — before each push cycle, scans venues for `venue_group_id` values whose
