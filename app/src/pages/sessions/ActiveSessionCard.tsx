@@ -69,6 +69,13 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
     setSaving(false)
   }
 
+  async function handleQuickTip(dollars: number) {
+    if (saving) return
+    setSaving(true)
+    await addExpense(session.id, { type: 'tips', amount: dollars * 100, notes: undefined })
+    setSaving(false)
+  }
+
   async function handleClose(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(cashOut)
@@ -179,7 +186,27 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
 
       {/* Actions */}
       {!showBuyIn && !showExpense && !showClose && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex flex-col gap-2">
+
+          {/* Quick tip pills */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-bold text-[#71717A] uppercase tracking-wide shrink-0">Quick Tip</span>
+            <div className="flex gap-1 flex-wrap">
+              {[1, 2, 3, 4, 5].map(d => (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleQuickTip(d)}
+                  className="rounded-lg bg-[#00A3FF]/10 border border-[#00A3FF]/20 text-[#00A3FF] text-[11px] font-bold px-2.5 py-1 hover:bg-[#00A3FF]/20 active:scale-95 transition-all disabled:opacity-40"
+                >
+                  ${d}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
           <button onClick={() => setShowBuyIn(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
             <PlusCircle size={18} />
             Rebuy
