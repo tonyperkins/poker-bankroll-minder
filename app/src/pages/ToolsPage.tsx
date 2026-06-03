@@ -887,7 +887,7 @@ export function ToolsPage() {
           </div>
 
           {/* Virtual Card Keyboard */}
-          <div className="flex flex-col gap-2.5 max-h-[30dvh] overflow-y-auto pt-1 pr-1">
+          <div className="flex flex-col gap-2.5 pt-1 pr-1">
             {SUITS.map(suitInfo => {
               const isRed = suitInfo.id === 'h' || suitInfo.id === 'd';
               const colorClass = isRed ? 'text-red-500' : 'text-zinc-950';
