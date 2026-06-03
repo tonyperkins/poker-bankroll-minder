@@ -19,6 +19,7 @@ import { generateUUID } from '@/lib/uuid'
 import { PWAUpdatePrompt } from '@/components/PWAUpdatePrompt'
 import { X, DollarSign, Palette } from 'lucide-react'
 import { useTheme, THEME_LABELS } from '@/hooks/useTheme'
+import { FilterProvider } from '@/lib/FilterContext'
 
 export interface QuickRecordFeeModalProps {
   type: 'time_purchase' | 'membership'
@@ -283,7 +284,9 @@ function App() {
 function AppWithSync() {
   return (
     <SyncProvider>
-      <App />
+      <FilterProvider>
+        <App />
+      </FilterProvider>
     </SyncProvider>
   )
 }
