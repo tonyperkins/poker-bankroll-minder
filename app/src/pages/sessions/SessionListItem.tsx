@@ -1,6 +1,5 @@
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { sessionProfit, sessionDurationHours } from '@/types'
-import { toDollars } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import type { Session } from '@/types'
 
@@ -26,14 +25,14 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
   const isCash = session.kind === 'cash'
   const isEnded = !!session.endedAt
 
-  // Derive total buy-in and result for the summary row (cents → dollars)
+  // Derive total buy-in and result in cents — formatCurrency handles display conversion
   const totalBuyIn = isCash
-    ? toDollars(session.buyIns.reduce((s, b) => s + b.amount, 0))
-    : toDollars((session as Extract<Session, { kind: 'tournament' }>).entries.reduce((s, e) => s + e.amount, 0))
+    ? session.buyIns.reduce((s, b) => s + b.amount, 0)
+    : (session as Extract<Session, { kind: 'tournament' }>).entries.reduce((s, e) => s + e.amount, 0)
 
   const resultAmount = isCash
-    ? (session.cashOut !== undefined ? toDollars(session.cashOut) : null)
-    : toDollars((session as Extract<Session, { kind: 'tournament' }>).payout?.amount ?? 0)
+    ? (session.cashOut !== undefined ? session.cashOut : null)
+    : ((session as Extract<Session, { kind: 'tournament' }>).payout?.amount ?? 0)
 
   return (
     <div
