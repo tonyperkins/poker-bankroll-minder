@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Menu, Filter, Clock, Play } from 'lucide-react'
+import { Menu, Clock, Play } from 'lucide-react'
 import { useCashSessions } from '@/hooks/useSessions'
 import { useTournamentSessions } from '@/hooks/useTournaments'
 import { useVenues } from '@/hooks/useVenues'
@@ -20,7 +20,6 @@ export function SessionsPage() {
   const [showActiveSheet, setShowActiveSheet] = useState(false)
   const [showPlayedSheet, setShowPlayedSheet] = useState(false)
   const [editSession,     setEditSession]     = useState<Session | null>(null)
-  const [showFilterBar,   setShowFilterBar]   = useState(false)
 
   const { filters, hasActiveFilters } = useGlobalFilters()
   const cashSessions  = useCashSessions()
@@ -52,34 +51,18 @@ export function SessionsPage() {
       {/* ── Sticky Header ───────────────────────────────────────────────── */}
       <div className="sticky top-0 z-10 bg-[var(--color-background)] flex flex-col gap-3 px-4 pt-5 pb-3">
 
-        {/* Title + funnel toggle */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button className="icon-btn text-white hover:bg-white/10">
-              <Menu size={24} />
-            </button>
-            <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
-              History
-            </h1>
-          </div>
-          <button
-            onClick={() => setShowFilterBar(v => !v)}
-            className={cn(
-              'relative p-2 rounded-xl transition-colors',
-              showFilterBar || hasActiveFilters
-                ? 'text-[#00A3FF] bg-[#00A3FF]/10'
-                : 'text-[#71717A] hover:text-[#A1A1AA]'
-            )}
-          >
-            <Filter size={20} />
-            {hasActiveFilters && !showFilterBar && (
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#00A3FF]" />
-            )}
+        {/* Title */}
+        <div className="flex items-center gap-3">
+          <button className="icon-btn text-white hover:bg-white/10">
+            <Menu size={24} />
           </button>
+          <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
+            History
+          </h1>
         </div>
 
-        {/* Filter bar — toggled by funnel */}
-        {showFilterBar && <SessionFilterBar />}
+        {/* Filter bar — always visible */}
+        <SessionFilterBar />
 
         {/* Stats summary bar — always visible */}
         <div className="flex items-baseline justify-between bg-[#13131A] border border-white/5 rounded-2xl px-4 py-2.5">

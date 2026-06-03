@@ -25,21 +25,21 @@ import { cn } from '@/lib/utils'
 // ── Constants ──────────────────────────────────────────────────────────────
 
 const FORMAT_PILLS: { id: FormatFilter; label: string }[] = [
-  { id: 'all',        label: 'All'  },
-  { id: 'cash',       label: 'Cash' },
+  { id: 'all', label: 'All' },
+  { id: 'cash', label: 'Cash' },
   { id: 'tournament', label: 'Trny' },
 ]
 
 const NAMED_SHORTCUTS: { id: DateRangePreset; label: string }[] = [
-  { id: 'all',        label: 'All'        },
-  { id: 'this_month', label: 'This month' },
+  { id: 'all', label: 'All' },
   { id: 'last_month', label: 'Last month' },
-  { id: 'this_year',  label: 'This year'  },
-  { id: 'last_year',  label: 'Last year'  },
+  { id: 'this_month', label: 'This month' },
+  { id: 'last_year', label: 'Last year' },
+  { id: 'this_year', label: 'This year' },
 ]
 
 const DAY_PILLS: { id: DateRangePreset; label: string }[] = [
-  { id: '7d',  label: '7d'  },
+  { id: '7d', label: '7d' },
   { id: '30d', label: '30d' },
   { id: '60d', label: '60d' },
   { id: '90d', label: '90d' },
@@ -52,7 +52,7 @@ function presetToDates(id: DateRangePreset): { startDate: string; endDate: strin
   if (id === '60d') {
     // computePresetDates doesn't have 60d so compute manually
     const now = new Date()
-    const d   = new Date(now)
+    const d = new Date(now)
     d.setDate(d.getDate() - 60)
     return { startDate: d.toISOString().split('T')[0], endDate: now.toISOString().split('T')[0] }
   }
@@ -62,13 +62,13 @@ function presetToDates(id: DateRangePreset): { startDate: string; endDate: strin
 // ── Component ──────────────────────────────────────────────────────────────
 
 export function SessionFilterBar() {
-  const { filters, setFilters, resetFilters } = useGlobalFilters()
+  const { filters, setFilters, resetFilters, hasActiveFilters } = useGlobalFilters()
   const [showSheet, setShowSheet] = useState(false)
 
   // Temp state — only committed when "Apply" is tapped
   const [temp, setTemp] = useState<SessionFilterState>(filters)
 
-  const venues      = useVenues()
+  const venues = useVenues()
   const gameConfigs = useGameConfigs()
 
   const stakesOptions = Array.from(
@@ -78,9 +78,9 @@ export function SessionFilterBar() {
   // Badge: count non-default date/advanced filters on committed state
   const badgeCount = [
     filters.datePreset !== 'all' ? 1 : 0,
-    filters.venueId      ? 1 : 0,
+    filters.venueId ? 1 : 0,
     filters.gameConfigId ? 1 : 0,
-    filters.stakes       ? 1 : 0,
+    filters.stakes ? 1 : 0,
   ].reduce((a, b) => a + b, 0)
 
   // ── Sheet helpers ─────────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ export function SessionFilterBar() {
 
   // Derived display dates for the custom inputs
   const displayStart = temp.startDate
-  const displayEnd   = temp.endDate
+  const displayEnd = temp.endDate
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -159,6 +159,17 @@ export function SessionFilterBar() {
             </span>
           )}
         </button>
+
+        {/* Quick clear — visible when any filter is active */}
+        {hasActiveFilters && (
+          <button
+            onClick={resetFilters}
+            className="relative flex items-center justify-center w-11 h-11 rounded-xl bg-[#F87171]/10 text-[#F87171] hover:bg-[#F87171]/20 transition-all shrink-0"
+            aria-label="Clear all filters"
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
 
       {/* ── Filter sheet ──────────────────────────────────────────────────── */}
@@ -177,8 +188,6 @@ export function SessionFilterBar() {
 
             {/* ── Date Range ───────────────────────────────────────────── */}
             <div className="flex flex-col gap-3">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Date Range</label>
-
               {/* Named shortcuts */}
               <div className="flex flex-wrap gap-2">
                 {NAMED_SHORTCUTS.map(({ id, label }) => (
@@ -218,7 +227,7 @@ export function SessionFilterBar() {
               {/* Custom date inputs */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">From</label>
+
                   <input
                     type="date"
                     value={displayStart}
@@ -228,7 +237,6 @@ export function SessionFilterBar() {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">To</label>
                   <input
                     type="date"
                     value={displayEnd}
@@ -242,7 +250,6 @@ export function SessionFilterBar() {
 
             {/* ── Venue ────────────────────────────────────────────────── */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Venue</label>
               <select
                 value={temp.venueId}
                 onChange={e => setTempField('venueId', e.target.value)}
@@ -255,7 +262,6 @@ export function SessionFilterBar() {
 
             {/* ── Stakes ───────────────────────────────────────────────── */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Blinds / Stakes</label>
               <select
                 value={temp.stakes}
                 onChange={e => setTempField('stakes', e.target.value)}
@@ -268,7 +274,6 @@ export function SessionFilterBar() {
 
             {/* ── Game type ────────────────────────────────────────────── */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Game Type</label>
               <select
                 value={temp.gameConfigId}
                 onChange={e => setTempField('gameConfigId', e.target.value)}
