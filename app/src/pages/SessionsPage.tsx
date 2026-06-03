@@ -49,7 +49,7 @@ export function SessionsPage() {
     <div className="flex flex-col">
 
       {/* ── Sticky Header ───────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-10 bg-[var(--color-background)] flex flex-col gap-3 px-4 pt-5 pb-3">
+      <div className="sticky top-0 z-10 bg-[var(--color-background)] flex flex-col gap-2 px-3 pt-3 pb-2">
 
         {/* Title */}
         <div className="flex items-center gap-3">
@@ -93,7 +93,7 @@ export function SessionsPage() {
       </div>
 
       {/* ── Session list ─────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-2.5 px-4 pt-3 pb-6 min-h-[300px]">
+      <div className="flex flex-col gap-2 px-3 pt-2 pb-4 min-h-[300px]">
         {filteredSessions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/10 p-12 text-center flex flex-col items-center justify-center gap-2">
             <p className="text-sm font-semibold text-[#71717A]">No sessions found.</p>
