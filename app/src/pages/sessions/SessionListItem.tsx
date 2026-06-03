@@ -41,7 +41,6 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
     <div
       className={cn(
         "w-full rounded-xl bg-[#1E1E24]/60 pt-3 pb-0 px-3.5 pl-3 border border-[var(--color-border)]/40 transition-colors active:bg-[#1E1E24] flex flex-col gap-0 text-left overflow-hidden",
-        isCash ? "border-l-4 border-l-[#22c55e]" : "border-l-4 border-l-[#e6b65c]",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
