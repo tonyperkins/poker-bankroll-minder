@@ -25,7 +25,7 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
   const isCash = session.kind === 'cash'
   const isEnded = !!session.endedAt
 
-  // Derive total buy-in and result in cents — formatCurrency handles display conversion
+  // Raw cents — formatCurrency handles display conversion
   const totalBuyIn = isCash
     ? session.buyIns.reduce((s, b) => s + b.amount, 0)
     : (session as Extract<Session, { kind: 'tournament' }>).entries.reduce((s, e) => s + e.amount, 0)
@@ -34,49 +34,34 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
     ? (session.cashOut !== undefined ? session.cashOut : null)
     : ((session as Extract<Session, { kind: 'tournament' }>).payout?.amount ?? 0)
 
+  const inLabel  = isCash ? 'Buy-in' : 'Entries'
+  const outLabel = isCash ? 'Cash-out' : 'Payout'
+
   return (
     <div
       className={cn(
-        "w-full rounded-xl bg-[#1E1E24]/60 pt-3 pb-2.5 px-3.5 pl-3 border border-[var(--color-border)]/40 transition-colors active:bg-[#1E1E24] flex flex-col gap-1.5 text-left",
+        "w-full rounded-xl bg-[#1E1E24]/60 pt-3 pb-0 px-3.5 pl-3 border border-[var(--color-border)]/40 transition-colors active:bg-[#1E1E24] flex flex-col gap-1.5 text-left overflow-hidden",
         isCash ? "border-l-4 border-l-[#22c55e]" : "border-l-4 border-l-[#e6b65c]",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
     >
-      {/* Row 1: Venue Title (Spans full width) */}
+      {/* Row 1: Venue */}
       <h3 className="w-full text-base font-bold text-white tracking-wide truncate">
         {venueName ?? '—'}
       </h3>
 
-      {/* Rows 2 & 3: Columns below the venue */}
-      <div className="flex justify-between items-end w-full gap-4">
-        {/* Left Column: Game specs, buy-in summary & date */}
+      {/* Row 2: Game + date (left) | Profit + rate (right) */}
+      <div className="flex justify-between items-end w-full gap-4 pb-2.5">
         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
           <p className="text-xs font-semibold text-[#8b92a9] truncate">
             {gameLabel ?? '—'}
           </p>
-
-          {/* Buy-in / cash-out summary — only for completed sessions */}
-          {isEnded && (
-            <p className="text-[11px] font-semibold text-[#52525B] truncate">
-              <span className="text-[#71717A]">▼</span>{' '}
-              {formatCurrency(totalBuyIn)}
-              {resultAmount !== null && (
-                <>
-                  {'  ·  '}
-                  <span className="text-[#71717A]">▲</span>{' '}
-                  {formatCurrency(resultAmount)}
-                </>
-              )}
-            </p>
-          )}
-
           <p className="text-xs font-semibold text-[#71717A] truncate">
             {formattedDate}{duration !== null ? ` · ${formatDuration(duration)}` : ''}
           </p>
         </div>
 
-        {/* Right Column: Profit & hourly rate */}
         <div className="text-right shrink-0 flex flex-col gap-0.5 justify-end">
           {session.endedAt && profit !== null ? (
             <>
@@ -97,6 +82,22 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
           )}
         </div>
       </div>
+
+      {/* Footer: buy-in / cash-out — full width, larger, only for ended sessions */}
+      {isEnded && (
+        <div className="border-t border-white/5 flex items-center justify-between px-0.5 py-2">
+          <div className="flex items-baseline gap-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">{inLabel}</span>
+            <span className="text-xs font-bold text-[#71717A]">{formatCurrency(totalBuyIn)}</span>
+          </div>
+          {resultAmount !== null && (
+            <div className="flex items-baseline gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">{outLabel}</span>
+              <span className="text-xs font-bold text-[#8b92a9]">{formatCurrency(resultAmount)}</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
