@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { PlusCircle, CheckCircle, Receipt } from 'lucide-react'
-import { addBuyIn, addExpense, closeCashSession } from '@/hooks/useSessions'
+import { addBuyIn, addExpense, removeExpense, closeCashSession } from '@/hooks/useSessions'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { parseCents } from '@/lib/money'
 import type { CashSession, ExpenseType } from '@/types'
@@ -115,11 +115,28 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
         </div>
       )}
 
-      {/* Expenses */}
-      {totalExpenses > 0 && (
-        <p className="text-xs text-[var(--color-text-muted)]">
-          Expenses: {formatCurrency(totalExpenses)}
-        </p>
+      {/* Expenses — per-item list with delete */}
+      {session.expenses.length > 0 && (
+        <div className="flex flex-col gap-1">
+          {session.expenses.map((exp, i) => (
+            <div key={exp.id ?? i} className="flex items-center justify-between rounded-lg bg-[var(--color-surface-raised)] px-3 py-1.5">
+              <span className="text-xs text-[var(--color-text-muted)] capitalize">
+                {exp.type.replace('_', ' ')}
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-white">{formatCurrency(exp.amount)}</span>
+                <button
+                  type="button"
+                  onClick={() => removeExpense(session.id, exp.id)}
+                  className="text-[var(--color-text-muted)] hover:text-[var(--color-red)] transition-colors text-xs leading-none"
+                  aria-label="Delete expense"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
       {/* Inline forms */}
@@ -190,15 +207,14 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
 
           {/* Quick tip pills */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-bold text-[#71717A] uppercase tracking-wide shrink-0">Quick Tip</span>
             <div className="flex gap-1 flex-wrap">
-              {[1, 2, 3, 4, 5].map(d => (
+              {[1, 2, 3, 4, 5, 10].map(d => (
                 <button
                   key={d}
                   type="button"
                   disabled={saving}
                   onClick={() => handleQuickTip(d)}
-                  className="rounded-lg bg-[#00A3FF]/10 border border-[#00A3FF]/20 text-[#00A3FF] text-[11px] font-bold px-2.5 py-1 hover:bg-[#00A3FF]/20 active:scale-95 transition-all disabled:opacity-40"
+                  className="rounded-lg bg-[#00A3FF]/10 border border-[#00A3FF]/20 text-[#00A3FF] text-[16px] font-bold px-2.5 py-1 hover:bg-[#00A3FF]/20 active:scale-95 transition-all disabled:opacity-40"
                 >
                   ${d}
                 </button>

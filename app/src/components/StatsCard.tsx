@@ -108,8 +108,8 @@ export function StatsCard({ sessions }: StatsCardProps) {
           </div>
         </div>
 
-        {/* Row 2: $/hr · Avg Buy-in · Time Played */}
-        <div className="grid grid-cols-3 gap-2">
+        {/* Row 2: $/hr (left) · Avg Buy-in (center) · Time Played (right) */}
+        <div className="flex items-start justify-between">
           <div>
             <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">$/hr</p>
             <p className={cn(
@@ -121,13 +121,13 @@ export function StatsCard({ sessions }: StatsCardProps) {
                 : '—'}
             </p>
           </div>
-          <div>
+          <div className="text-center">
             <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Avg Buy-in</p>
             <p className="text-xs font-extrabold mt-0.5 text-white">
               {avgBuyIn !== null ? formatCurrency(avgBuyIn) : '—'}
             </p>
           </div>
-          <div>
+          <div className="text-right">
             <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Time Played</p>
             <p className="text-xs font-extrabold mt-0.5 text-white">
               {totalHours > 0 ? formatDuration(totalHours) : '—'}
