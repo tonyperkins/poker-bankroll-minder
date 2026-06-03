@@ -18,8 +18,8 @@ function fromDatetimeLocal(local: string) {
 }
 
 const EXPENSE_TYPES: { value: ExpenseType; label: string }[] = [
-  { value: 'food_drink', label: 'Food & Drink' },
   { value: 'tips', label: 'Tips' },
+  { value: 'food_drink', label: 'Food & Drink' },
   { value: 'transportation', label: 'Transportation' },
   { value: 'other', label: 'Other' },
 ]
@@ -64,7 +64,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
   const [editingBuyInValue, setEditingBuyInValue] = useState('')
 
   // Expense management
-  const [expenseType, setExpenseType] = useState<ExpenseType>('food_drink')
+  const [expenseType, setExpenseType] = useState<ExpenseType>('tips')
   const [expenseAmount, setExpenseAmount] = useState('')
   const [expenseNotes, setExpenseNotes] = useState('')
   const [showExpenseForm, setShowExpenseForm] = useState(false)

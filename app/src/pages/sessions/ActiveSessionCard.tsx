@@ -20,8 +20,8 @@ function useLiveTimer(startedAt: string) {
 }
 
 const EXPENSE_TYPES: { value: ExpenseType; label: string }[] = [
-  { value: 'food_drink', label: 'Food & Drink' },
   { value: 'tips', label: 'Tips' },
+  { value: 'food_drink', label: 'Food & Drink' },
   { value: 'transportation', label: 'Transportation' },
   { value: 'other', label: 'Other' },
 ]
@@ -39,7 +39,7 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
   const [showClose, setShowClose] = useState(false)
 
   const [buyInAmount, setBuyInAmount] = useState('')
-  const [expenseType, setExpenseType] = useState<ExpenseType>('food_drink')
+  const [expenseType, setExpenseType] = useState<ExpenseType>('tips')
   const [expenseAmount, setExpenseAmount] = useState('')
   const [expenseNotes, setExpenseNotes] = useState('')
   const [cashOut, setCashOut] = useState('')
@@ -182,7 +182,7 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
         <div className="grid grid-cols-3 gap-2">
           <button onClick={() => setShowBuyIn(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
             <PlusCircle size={18} />
-            Buy In
+            Rebuy
           </button>
           <button onClick={() => setShowExpense(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
             <Receipt size={18} />

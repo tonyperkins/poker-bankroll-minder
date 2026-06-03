@@ -20,8 +20,8 @@ function useLiveTimer(startedAt: string) {
 }
 
 const EXPENSE_TYPES: { value: ExpenseType; label: string }[] = [
-  { value: 'food_drink', label: 'Food & Drink' },
   { value: 'tips', label: 'Tips' },
+  { value: 'food_drink', label: 'Food & Drink' },
   { value: 'transportation', label: 'Transportation' },
   { value: 'other', label: 'Other' },
 ]
@@ -46,7 +46,7 @@ export function ActiveTournamentCard({ session }: ActiveTournamentCardProps) {
 
   const [entryType, setEntryType] = useState<TournamentEntryType>('reentry')
   const [entryAmount, setEntryAmount] = useState('')
-  const [expenseType, setExpenseType] = useState<ExpenseType>('food_drink')
+  const [expenseType, setExpenseType] = useState<ExpenseType>('tips')
   const [expenseAmount, setExpenseAmount] = useState('')
   const [expenseNotes, setExpenseNotes] = useState('')
   const [payout, setPayout] = useState('')

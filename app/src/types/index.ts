@@ -9,7 +9,7 @@ export type BettingStructure =
   | 'spread_limit'
   | 'cap_limit'
 
-export type ExpenseType = 'food_drink' | 'tips' | 'transportation' | 'other'
+export type ExpenseType = 'tips' | 'food_drink' | 'transportation' | 'other'
 
 export type FinancialTransactionType = 'membership' | 'time_purchase'
 
