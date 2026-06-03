@@ -20,8 +20,13 @@ export function formatCurrency(cents: number, currency = 'USD'): string {
 }
 
 export function formatDuration(hours: number): string {
-  const h = Math.floor(hours)
-  const m = Math.round((hours - h) * 60)
+  const totalMins = Math.round(hours * 60)
+  const d = Math.floor(totalMins / (60 * 24))
+  const h = Math.floor((totalMins % (60 * 24)) / 60)
+  const m = totalMins % 60
+  if (d > 0 && h === 0 && m === 0) return `${d}d`
+  if (d > 0 && m === 0) return `${d}d ${h}h`
+  if (d > 0) return `${d}d ${h}h ${m}m`
   if (h === 0) return `${m}m`
   if (m === 0) return `${h}h`
   return `${h}h ${m}m`
