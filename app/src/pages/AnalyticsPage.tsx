@@ -5,18 +5,17 @@ import { useCashSessions } from '@/hooks/useSessions'
 import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
 import { useAllGameConfigs } from '@/hooks/useGameConfigs'
 import { useAllVenues } from '@/hooks/useVenues'
-import { sessionProfit, sessionDurationHours } from '@/types'
+import { sessionProfit } from '@/types'
 import type { GameConfig, Venue } from '@/types'
 import { formatCurrency } from '@/lib/utils'
 import {
-  winRate,
-  averageBuyIn,
   tournamentROI,
   tournamentITM,
   profitByVenue,
   profitByGameFamily,
   profitByStake,
 } from '@/lib/analytics'
+import { StatsCard } from '@/components/StatsCard'
 import { ProfitBreakdownCard } from './analytics/ProfitBreakdownCard'
 import { ActiveSessionCard } from './sessions/ActiveSessionCard'
 import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
@@ -88,23 +87,12 @@ export function AnalyticsPage() {
 
   // ── Stats ────────────────────────────────────────────────────────────────
 
-  const filteredProfit    = filteredSessions.reduce((s, sess) => s + (sessionProfit(sess) ?? 0), 0)
-  const filteredHours     = filteredSessions.reduce((s, sess) => s + (sessionDurationHours(sess) ?? 0), 0)
-  const filteredHourlyRate = filteredHours > 0 ? filteredProfit / filteredHours : 0
-
   const configsById = new Map<string, GameConfig>(gameConfigs.map(c => [c.id, c as GameConfig]))
   const venuesById  = new Map<string, Venue>(venues.map(v => [v.id, v as Venue]))
 
-  const filteredCash        = filteredSessions.filter(s => s.kind === 'cash')
-  const filteredTournaments  = filteredSessions.filter(s => s.kind === 'tournament')
-  const filteredWinRate      = winRate(filteredSessions)
-  const filteredAvgBuyIn     = averageBuyIn(filteredSessions)
-  const roi                  = tournamentROI(filteredSessions)
-  const itm                  = tournamentITM(filteredSessions)
-
-  // Which sections to show in the metrics card
-  const showCashStats  = filters.format === 'cash' || (filters.format === 'all' && filteredCash.length > 0)
-  const showTournStats = filters.format === 'tournament' || (filters.format === 'all' && filteredTournaments.length > 0)
+  const filteredTournaments = filteredSessions.filter(s => s.kind === 'tournament')
+  const roi = tournamentROI(filteredSessions)
+  const itm = tournamentITM(filteredSessions)
 
   const byVenue = profitByVenue(filteredSessions, venuesById)
   const byGame  = profitByGameFamily(filteredSessions, configsById)
@@ -142,65 +130,8 @@ export function AnalyticsPage() {
         {openSession    && <ActiveSessionCard session={openSession} />}
         {openTournament && <ActiveTournamentCard session={openTournament} />}
 
-        {/* ── Metrics card — context-sensitive ───────────────────────────── */}
-        <div className="rounded-xl bg-[#13131A] px-4 py-3.5 border border-white/5 shadow-xl flex flex-col gap-3">
-
-          {/* Big P&L + date range */}
-          <div className="flex items-end justify-between gap-2">
-            <p className={`text-3xl font-extrabold tracking-tight leading-none ${
-              filteredProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-            }`}>
-              {filteredProfit >= 0 ? '+' : ''}{formatCurrency(filteredProfit)}
-            </p>
-            <p className="text-[10px] font-semibold text-[#52525B] pb-0.5 shrink-0">
-              {chartData.length > 0 ? `${startDateStr} — ${endDateStr}` : ''}
-            </p>
-          </div>
-
-          {/* Cash stats: $/hr | Win Rate | Avg Buy-in | Sessions */}
-          {showCashStats && (
-            <div className="grid grid-cols-4 gap-2">
-              {([
-                { label: '$/hr',      value: `${filteredHourlyRate >= 0 ? '+' : ''}${formatCurrency(filteredHourlyRate)}`, colored: true, positive: filteredHourlyRate >= 0 },
-                { label: 'Win Rate',  value: fmtPct(filteredWinRate),  colored: false },
-                { label: 'Avg Buy-in', value: filteredAvgBuyIn === null ? '—' : formatCurrency(filteredAvgBuyIn), colored: false },
-                { label: 'Sessions',  value: String(filteredCash.length), colored: false },
-              ] as { label: string; value: string; colored: boolean; positive?: boolean }[]).map(({ label, value, colored, positive }) => (
-                <div key={label}>
-                  <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">{label}</p>
-                  <p className={cn(
-                    'text-xs font-extrabold mt-0.5',
-                    colored ? (positive ? 'text-[#4ADE80]' : 'text-[#F87171]') : 'text-white'
-                  )}>{value}</p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Divider between cash and tournament sections when both visible */}
-          {showCashStats && showTournStats && (
-            <div className="border-t border-white/5" />
-          )}
-
-          {/* Tournament stats: ROI | ITM | Tournaments */}
-          {showTournStats && (
-            <div className="grid grid-cols-3 gap-2">
-              {([
-                { label: 'ROI',         value: fmtSignedPct(roi), colored: true,  positive: roi !== null && roi >= 0 },
-                { label: 'ITM',         value: fmtPct(itm),       colored: false },
-                { label: 'Tournaments', value: String(filteredTournaments.length), colored: false },
-              ] as { label: string; value: string; colored: boolean; positive?: boolean }[]).map(({ label, value, colored, positive }) => (
-                <div key={label}>
-                  <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">{label}</p>
-                  <p className={cn(
-                    'text-xs font-extrabold mt-0.5',
-                    colored ? (positive ? 'text-[#4ADE80]' : 'text-[#F87171]') : 'text-white'
-                  )}>{value}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* ── Stats card ──────────────────────────────────────────────────── */}
+        <StatsCard sessions={filteredSessions} />
 
         {/* ── Chart card ─────────────────────────────────────────────────── */}
         <div className="rounded-xl bg-[#13131A] px-3 pt-3 pb-2 border border-white/5 shadow-xl flex flex-col gap-2">
