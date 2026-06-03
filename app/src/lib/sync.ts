@@ -466,17 +466,39 @@ async function pullEntity<T extends { id: string; updatedAt: string }>(
     console.error(`[sync] pull ${e.remote} failed:`, error.message)
     return
   }
-  if (!data || data.length === 0) return
 
   const table = e.table()
-  for (const row of data) {
-    const remote = e.fromRow(row as Record<string, unknown>)
-    const local = await table.get(remote.id)
-    // Last-write-wins by updatedAt. Compare as epoch-ms so format differences
-    // between JS ISO ("…Z") and PG timestamptz ("…+00:00") don't matter.
-    if (!local || epochMs(remote.updatedAt) >= epochMs(local.updatedAt)) {
-      await table.put(remote)
+  const remoteIds = new Set<string>()
+
+  // Upsert remote records into Dexie (last-write-wins by updatedAt).
+  if (data && data.length > 0) {
+    for (const row of data) {
+      const remote = e.fromRow(row as Record<string, unknown>)
+      remoteIds.add(remote.id)
+      const local = await table.get(remote.id)
+      // Compare as epoch-ms so format differences ("…Z" vs "…+00:00") don't matter.
+      if (!local || epochMs(remote.updatedAt) >= epochMs(local.updatedAt)) {
+        await table.put(remote)
+      }
     }
+  }
+
+  // Reconcile: remove local records that no longer exist in Supabase.
+  // This handles hard-deletes (e.g. "Wipe All" on another device).
+  // Guard: never delete records with _dirty — those are unsent local changes
+  // that haven't been pushed yet (e.g. created offline).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const allLocal = await table.toArray() as (T & { userId?: string; _dirty?: boolean })[]
+  const orphans: string[] = []
+  for (const local of allLocal) {
+    if (local.userId !== userId) continue   // skip other users' records
+    if (remoteIds.has(local.id)) continue   // still exists remotely — keep
+    if (local._dirty) continue              // unsent local change — keep
+    orphans.push(local.id)
+  }
+  if (orphans.length > 0) {
+    await table.bulkDelete(orphans)
+    console.warn(`[sync] reconciled ${e.remote}: removed ${orphans.length} orphaned local record(s)`)
   }
 }
 
