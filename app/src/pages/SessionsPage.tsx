@@ -1,20 +1,19 @@
 import { useState } from 'react'
-import { Menu, Clock, Play } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useCashSessions } from '@/hooks/useSessions'
 import { useTournamentSessions } from '@/hooks/useTournaments'
 import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
-import { deriveGameLabel, sessionProfit, sessionDurationHours } from '@/types'
+import { deriveGameLabel } from '@/types'
 import type { Session } from '@/types'
-import { formatCurrency, formatDuration } from '@/lib/utils'
 import { useGlobalFilters } from '@/lib/FilterContext'
 import { filterSessions } from '@/lib/filterSessions'
 import { SessionFilterBar } from '@/components/SessionFilterBar'
+import { StatsCard } from '@/components/StatsCard'
 import { SessionListItem } from './sessions/SessionListItem'
 import { NewSessionSheet } from './sessions/NewSessionSheet'
 import { NewPlayedSessionSheet } from './sessions/NewPlayedSessionSheet'
 import { EditSessionSheet } from './sessions/EditSessionSheet'
-import { cn } from '@/lib/utils'
 
 export function SessionsPage() {
   const [showActiveSheet, setShowActiveSheet] = useState(false)
@@ -34,10 +33,6 @@ export function SessionsPage() {
     gameConfigs
   ).sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
 
-  // Summary stats
-  const totalProfit = filteredSessions.reduce((s, sess) => s + (sessionProfit(sess) ?? 0), 0)
-  const totalHours  = filteredSessions.reduce((s, sess) => s + (sessionDurationHours(sess) ?? 0), 0)
-  const hourlyRate  = totalHours > 0 ? totalProfit / totalHours : null
 
   function venueName(id: string) { return venues.find(v => v.id === id)?.name }
   function gameLabel(id: string) {
@@ -64,32 +59,8 @@ export function SessionsPage() {
         {/* Filter bar — always visible */}
         <SessionFilterBar />
 
-        {/* Stats summary bar — always visible */}
-        <div className="flex items-baseline justify-between bg-[#13131A] border border-white/5 rounded-2xl px-4 py-2.5">
-          <div className="flex items-baseline gap-1.5">
-            <Clock size={11} className="text-[#71717A] shrink-0 translate-y-[1px]" />
-            <span className={cn(
-              'text-xs font-bold',
-              hourlyRate !== null && hourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-            )}>
-              {hourlyRate !== null
-                ? `${hourlyRate >= 0 ? '+' : ''}${formatCurrency(hourlyRate)}/hr`
-                : '—'}
-            </span>
-          </div>
-
-          <span className={cn('text-xs font-extrabold', totalProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]')}>
-            {totalProfit >= 0 ? '+' : ''}{formatCurrency(totalProfit)}
-            {' '}<span className="text-[#71717A] font-bold">({filteredSessions.length}x)</span>
-          </span>
-
-          <div className="flex items-baseline gap-1">
-            <Play size={9} className="text-[#71717A] fill-[#71717A] shrink-0 translate-y-[1px]" />
-            <span className="text-xs font-bold text-[#8b92a9]">
-              {totalHours > 0 ? formatDuration(totalHours) : '—'}
-            </span>
-          </div>
-        </div>
+        {/* Stats card — shared with Home tab */}
+        <StatsCard sessions={filteredSessions} />
       </div>
 
       {/* ── Session list ─────────────────────────────────────────────────── */}
