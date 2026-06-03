@@ -907,7 +907,7 @@ export function ToolsPage() {
                         disabled={isUsed && !isSlotOccupied}
                         onClick={() => handleSelectCard({ rank, suit: suitInfo.id })}
                         className={cn(
-                          "flex flex-col items-center justify-between py-1 px-1 w-8 h-11 rounded-lg text-[10px] font-extrabold transition-all border shrink-0 snap-start",
+                          "flex flex-col items-center justify-between py-1 px-1 w-8 h-12 rounded-lg transition-all border shrink-0 snap-start",
                           isSlotOccupied
                             ? "bg-[#00A3FF]/20 border-[#00A3FF] text-[#00A3FF]"
                             : isUsed
@@ -915,8 +915,8 @@ export function ToolsPage() {
                               : "bg-white border-zinc-200 shadow hover:scale-105 active:scale-95 text-zinc-900"
                         )}
                       >
-                        <span className={cn(isSlotOccupied && "text-[#00A3FF]")}>{rankLabel}</span>
-                        <span className={cn("text-base -mt-1.5", isSlotOccupied ? "text-[#00A3FF]" : colorClass)}>
+                        <span className={cn("text-xl font-black leading-none", isSlotOccupied && "text-[#00A3FF]")}>{rankLabel}</span>
+                        <span className={cn("text-base leading-none", isSlotOccupied ? "text-[#00A3FF]" : colorClass)}>
                           {suitInfo.symbol}
                         </span>
                       </button>
