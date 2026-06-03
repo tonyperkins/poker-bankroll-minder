@@ -92,67 +92,108 @@ function evaluate7CardHand(cards: Card[]): number {
   return maxRank;
 }
 
-// ── Monte Carlo Simulator ─────────────────────────────────────────────────────
+// ── Equity Calculator (exhaustive enumeration + MC fallback) ─────────────────
+//
+// Exhaustive enumeration is used whenever the number of runout combinations
+// is ≤ MAX_EXACT combos.  This gives exact results (matching pokernews / 888 etc).
+// For pre-flop with many players we fall back to Monte Carlo.
+//
+//  board cards  needed  deck size  combos (2-player pre-flop example)
+//  ───────────  ──────  ─────────  ──────
+//  5 (river)       0       n/a          1  (already complete)
+//  4 (turn)        1        44         44
+//  3 (flop)        2        45        990
+//  0 (pre-flop)    5        48   ~1.7 M   (too slow for many players → MC)
 
-function runMonteCarlo(
+const MAX_EXACT = 200_000; // enumerate up to this many runouts exactly
+
+function buildDeck(exclude: Set<string>): Card[] {
+  const suits: ('s' | 'h' | 'd' | 'c')[] = ['s', 'h', 'd', 'c'];
+  const deck: Card[] = [];
+  for (let r = 2; r <= 14; r++) {
+    for (const s of suits) {
+      const key = `${r}${s}`;
+      if (!exclude.has(key)) deck.push({ rank: r, suit: s });
+    }
+  }
+  return deck;
+}
+
+function scoreRunout(
+  completedBoard: Card[],
+  playerHands: Card[][],
+  results: { wins: number; ties: number }[]
+) {
+  const numPlayers = playerHands.length;
+  let maxRank = -1;
+  let winners: number[] = [];
+  for (let p = 0; p < numPlayers; p++) {
+    const rank = evaluate7CardHand([...playerHands[p], ...completedBoard]);
+    if (rank > maxRank) { maxRank = rank; winners = [p]; }
+    else if (rank === maxRank) winners.push(p);
+  }
+  if (winners.length === 1) results[winners[0]].wins++;
+  else for (const w of winners) results[w].ties++;
+}
+
+function runEquity(
   boardCards: Card[],
   playerHands: Card[][],
-  iterations = 10_000
+  mcIterations = 20_000
 ): { wins: number; ties: number; count: number }[] {
   const numPlayers = playerHands.length;
   const results = Array.from({ length: numPlayers }, () => ({ wins: 0, ties: 0 }));
 
-  const suits: ('s' | 'h' | 'd' | 'c')[] = ['s', 'h', 'd', 'c'];
-  const fullDeck: Card[] = [];
-  for (let r = 2; r <= 14; r++) {
-    for (const s of suits) fullDeck.push({ rank: r, suit: s });
+  const known = new Set<string>();
+  for (const c of boardCards) known.add(`${c.rank}${c.suit}`);
+  for (const h of playerHands) for (const c of h) known.add(`${c.rank}${c.suit}`);
+
+  const deck = buildDeck(known);
+  const needed = 5 - boardCards.length;
+
+  // Compute number of combinations C(deck.length, needed)
+  function comb(n: number, k: number): number {
+    if (k === 0) return 1;
+    if (k > n) return 0;
+    let result = 1;
+    for (let i = 0; i < k; i++) result = result * (n - i) / (i + 1);
+    return Math.round(result);
   }
+  const totalCombos = comb(deck.length, needed);
 
-  const knownCards = new Set<string>();
-  for (const c of boardCards) knownCards.add(`${c.rank}${c.suit}`);
-  for (const hand of playerHands) {
-    for (const c of hand) knownCards.add(`${c.rank}${c.suit}`);
-  }
-
-  const remainingDeck = fullDeck.filter(c => !knownCards.has(`${c.rank}${c.suit}`));
-  const deckLen = remainingDeck.length;
-
-  for (let iter = 0; iter < iterations; iter++) {
-    const needed = 5 - boardCards.length;
-    // Correct partial Fisher-Yates: draw `needed` cards from front of shuffled remainder
-    const deckCopy = [...remainingDeck];
-    for (let i = 0; i < needed; i++) {
-      // Pick a random undrawn position (from i..deckLen-1) and swap to position i
-      const randIdx = i + Math.floor(Math.random() * (deckLen - i));
-      const temp = deckCopy[i];
-      deckCopy[i] = deckCopy[randIdx];
-      deckCopy[randIdx] = temp;
-    }
-    const completedBoard = [...boardCards, ...deckCopy.slice(0, needed)];
-
-    let maxRank = -1;
-    let winners: number[] = [];
-
-    for (let p = 0; p < numPlayers; p++) {
-      const sevenCards = [...playerHands[p], ...completedBoard];
-      const rank = evaluate7CardHand(sevenCards);
-      if (rank > maxRank) {
-        maxRank = rank;
-        winners = [p];
-      } else if (rank === maxRank) {
-        winners.push(p);
+  if (totalCombos <= MAX_EXACT) {
+    // ── Exact enumeration ────────────────────────────────────────────────────
+    let count = 0;
+    function enumerate(start: number, chosen: Card[]) {
+      if (chosen.length === needed) {
+        scoreRunout([...boardCards, ...chosen], playerHands, results);
+        count++;
+        return;
+      }
+      const remaining = needed - chosen.length;
+      for (let i = start; i <= deck.length - remaining; i++) {
+        chosen.push(deck[i]);
+        enumerate(i + 1, chosen);
+        chosen.pop();
       }
     }
-
-    if (winners.length === 1) {
-      results[winners[0]].wins++;
-    } else {
-      for (const w of winners) results[w].ties++;
-    }
+    enumerate(0, []);
+    return results.map(r => ({ wins: r.wins, ties: r.ties, count }));
   }
 
-  return results.map(r => ({ wins: r.wins, ties: r.ties, count: iterations }));
+  // ── Monte Carlo fallback (pre-flop with many players) ────────────────────
+  const deckLen = deck.length;
+  for (let iter = 0; iter < mcIterations; iter++) {
+    const deckCopy = [...deck];
+    for (let i = 0; i < needed; i++) {
+      const randIdx = i + Math.floor(Math.random() * (deckLen - i));
+      const temp = deckCopy[i]; deckCopy[i] = deckCopy[randIdx]; deckCopy[randIdx] = temp;
+    }
+    scoreRunout([...boardCards, ...deckCopy.slice(0, needed)], playerHands, results);
+  }
+  return results.map(r => ({ wins: r.wins, ties: r.ties, count: mcIterations }));
 }
+
 
 // ── Deal Payout Calculators ───────────────────────────────────────────────────
 
@@ -289,7 +330,7 @@ export function ToolsPage() {
       const validHands = handsToSimulate.filter((h): h is Card[] => h !== null);
 
       if (validHands.length >= 2) {
-        const results = runMonteCarlo(activeBoard, validHands, 2000);
+        const results = runEquity(activeBoard, validHands);
 
         let validHandIdx = 0;
         const mappedResults = playerHands.map(hand => {
