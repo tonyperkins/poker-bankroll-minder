@@ -1,16 +1,25 @@
 import { db } from './db'
 import { scheduleSync } from './sync'
-import { toCents, toDollars } from './money'
-import { generateUUID, generateDeterministicUUID } from './uuid'
+import { toCents } from './money'
+import { generateDeterministicUUID } from './uuid'
 import type { SessionExpense } from '@/types'
 import type {
   LocalVenue,
   LocalGameConfig,
-  LocalCashSession,
-  LocalTournamentSession,
 } from './db'
 
 function now() { return new Date().toISOString() }
+
+// Inline deriveGameLabel to avoid circular import
+function deriveLabel(config: LocalGameConfig): string {
+  const stakeLabel = config.stakes.join('/')
+  const familyMap: Record<string, string> = { holdem:'NLH', omaha:'PLO', stud:'Stud', draw:'Draw', mixed:'Mixed' }
+  const prefixMap: Record<string, string> = { pot_limit:'PL', fixed_limit:'FL', spread_limit:'SL' }
+  const prefix = prefixMap[config.bettingStructure] ?? ''
+  const suffix = familyMap[config.gameFamily] ?? config.gameFamily
+  const label  = prefix ? `${prefix} ${suffix}` : suffix
+  return config.name ?? `${stakeLabel} ${label}`
+}
 
 // Map CSV Game formats to gameFamily / bettingStructure
 function parseGameConfig(gameStr: string, blindsStr: string): { gameFamily: 'holdem' | 'omaha' | 'stud' | 'draw' | 'mixed'; bettingStructure: 'pot_limit' | 'fixed_limit' | 'no_limit' | 'spread_limit'; stakes: [number, number] } {
@@ -217,87 +226,155 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
   return { imported: importedCount, errors }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// NATIVE EXPORT — aligned to the app data model
+//
+// exportSessionsCSV  → CSV faithful to the Session discriminated union.
+//                      One row per session; JSONB columns for arrays.
+//                      Amounts are integer CENTS (avoids float drift).
+//
+// exportSessionsJSON → Full lossless JSON dump; round-trips perfectly on import.
+//
+// The legacy importSessionsCSV is intentionally preserved for re-importing
+// data from the original third-party tool format.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function csvQuote(value: string | number | undefined | null): string {
+  if (value === undefined || value === null) return '""'
+  const s = String(value)
+  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+    return `"${s.replace(/"/g, '""')}"`
+  }
+  return `"${s}"`
+}
+
 export async function exportSessionsCSV(): Promise<string> {
   const allSessions = await db.sessions.toArray()
-  const sessions = allSessions.filter(
-    (s): s is LocalCashSession => s.kind === 'cash' && !s.deletedAt
-  )
-  const venues = await db.venues.toArray()
-  const configs = await db.gameConfigs.toArray()
+  const sessions = allSessions.filter(s => !s.deletedAt)
+  const venues   = await db.venues.toArray()
+  const configs  = await db.gameConfigs.toArray()
 
-  const venueMap = new Map(venues.map((v: LocalVenue) => [v.id, v.name]))
+  const venueMap  = new Map(venues.map((v: LocalVenue) => [v.id, v]))
   const configMap = new Map(configs.map((c: LocalGameConfig) => [c.id, c]))
 
+  // ── Headers ──────────────────────────────────────────────────────────────
   const headers = [
-    'Game',
-    'Currency',
-    'Buyin',
-    'Cashed Out',
-    'Profit',
-    'Start Date',
-    'End Date',
-    'Time Paused',
-    'Time Played in hours',
-    'Location',
-    'Cashgame/Tournament',
-    'Blinds',
-    'Participants',
-    'Endposition',
-    'Online',
-    'Notes',
-    'Expenses'
+    // Identity
+    'id',
+    'kind',
+    // References (IDs + human-readable names)
+    'venueId',
+    'venueName',
+    'gameConfigId',
+    'gameLabel',
+    'gameFamily',
+    'bettingStructure',
+    'stakes',
+    // Timing (ISO-8601)
+    'startedAt',
+    'endedAt',
+    // Cash-session columns (empty for tournaments)
+    'buyIns_json',       // JSON array of {id,amount,occurredAt}
+    'cashOut_cents',
+    // Tournament columns (empty for cash)
+    'tournamentName',
+    'entries_json',      // JSON array of {id,type,amount,occurredAt}
+    'payout_cents',
+    'payoutPlace',
+    // Shared
+    'expenses_json',     // JSON array of {id,type,amount,notes}
+    'notes',
+    // Computed helpers (informational only — not imported)
+    'totalInvested_cents',
+    'profit_cents',
+    // Sync metadata
+    'createdAt',
+    'updatedAt',
   ]
 
-  const csvRows = [headers.join(',')]
+  const rows: string[] = [headers.join(',')]
 
   for (const s of sessions) {
+    const venue  = venueMap.get(s.venueId)
     const config = configMap.get(s.gameConfigId)
-    const venueName = venueMap.get(s.venueId) || ''
 
-    // Stored amounts are integer cents; export in dollars.
-    const buyInTotal = toDollars(s.buyIns.reduce((sum: number, b) => sum + b.amount, 0))
-    const cashedOut = toDollars(s.cashOut ?? 0)
-    const profit = cashedOut - buyInTotal
-    const expenseTotal = toDollars(s.expenses.reduce((sum: number, e) => sum + e.amount, 0))
+    const gameLabel = config ? deriveLabel(config) : ''
 
-    const started = new Date(s.startedAt)
-    const ended = s.endedAt ? new Date(s.endedAt) : new Date()
-    const diffHours = Math.abs(ended.getTime() - started.getTime()) / 36e5
+    // Cash-specific
+    const buyInsJson = s.kind === 'cash'
+      ? JSON.stringify(s.buyIns)
+      : ''
+    const cashOutCents = s.kind === 'cash' ? (s.cashOut ?? '') : ''
 
-    const gameFamily = config ? config.gameFamily : 'holdem'
-    const bettingStructure = config ? config.bettingStructure : 'no_limit'
-    const stakes = config ? config.stakes : [1, 2]
+    // Tournament-specific
+    const entriesJson    = s.kind === 'tournament' ? JSON.stringify(s.entries)                : ''
+    const payoutCents    = s.kind === 'tournament' ? (s.payout?.amount ?? '')                : ''
+    const payoutPlace    = s.kind === 'tournament' ? (s.payout?.place  ?? '')                : ''
+    const tournamentName = s.kind === 'tournament' ? (s.tournamentName ?? '')                : ''
 
-    const gameName = `${gameFamily === 'holdem' ? 'Texas Holdem' : 'Omaha'} - ${bettingStructure === 'pot_limit' ? 'PL' : 'NL'}`
-    const blinds = `$${stakes[0]}/$${stakes[1]}`
-
-    const formatDate = (d: Date) => {
-      const pad = (n: number) => String(n).padStart(2, '0')
-      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-    }
+    // Profit (informational)
+    const totalInvested =
+      s.kind === 'cash'
+        ? s.buyIns.reduce((sum: number, b) => sum + b.amount, 0)
+        : s.kind === 'tournament'
+          ? s.entries.reduce((sum: number, e) => sum + e.amount, 0)
+          : 0
+    const payout = s.kind === 'cash' ? (s.cashOut ?? null) : (s.payout?.amount ?? null)
+    const profitCents = payout !== null ? payout - totalInvested : ''
 
     const row = [
-      `"${gameName}"`,
-      'USD',
-      buyInTotal.toFixed(2),
-      cashedOut.toFixed(2),
-      profit.toFixed(2),
-      `"${formatDate(started)}"`,
-      s.endedAt ? `"${formatDate(ended)}"` : '""',
-      '', // Time Paused
-      diffHours.toFixed(2),
-      `"${venueName}"`,
-      'Cashgame',
-      `"${blinds}"`,
-      '0',
-      '0',
-      'No',
-      `"${(s.notes || '').replace(/"/g, '""')}"`,
-      expenseTotal.toFixed(2)
+      csvQuote(s.id),
+      csvQuote(s.kind),
+      csvQuote(s.venueId),
+      csvQuote(venue?.name),
+      csvQuote(s.gameConfigId),
+      csvQuote(gameLabel),
+      csvQuote(config?.gameFamily),
+      csvQuote(config?.bettingStructure),
+      csvQuote(config?.stakes.join('/')),
+      csvQuote(s.startedAt),
+      csvQuote(s.endedAt),
+      csvQuote(buyInsJson),
+      csvQuote(cashOutCents),
+      csvQuote(tournamentName),
+      csvQuote(entriesJson),
+      csvQuote(payoutCents),
+      csvQuote(payoutPlace),
+      csvQuote(JSON.stringify(s.expenses)),
+      csvQuote((s.notes ?? '').replace(/"/g, '""')),
+      csvQuote(totalInvested),
+      csvQuote(profitCents),
+      csvQuote(s.createdAt),
+      csvQuote(s.updatedAt),
     ]
 
-    csvRows.push(row.join(','))
+    rows.push(row.join(','))
   }
 
-  return csvRows.join('\n')
+  return rows.join('\n')
+}
+
+export async function exportSessionsJSON(): Promise<string> {
+  const allSessions = await db.sessions.toArray()
+  const sessions    = allSessions.filter(s => !s.deletedAt)
+  const venues      = await db.venues.toArray()
+  const configs     = await db.gameConfigs.toArray()
+
+  const venueMap  = new Map(venues.map((v: LocalVenue)      => [v.id, v]))
+  const configMap = new Map(configs.map((c: LocalGameConfig) => [c.id, c]))
+
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    version: 1,
+    sessions: sessions.map(s => ({
+      ...s,
+      // Embed full venue + config objects so the file is self-contained
+      _venue:  venueMap.get(s.venueId)  ?? null,
+      _config: configMap.get(s.gameConfigId) ?? null,
+    })),
+    venues:  venues.filter((v: LocalVenue)      => !v.deletedAt),
+    configs: configs.filter((c: LocalGameConfig) => !c.deletedAt),
+  }
+
+  return JSON.stringify(payload, null, 2)
 }

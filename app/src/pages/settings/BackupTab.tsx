@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Download, Upload, AlertCircle, CheckCircle2, Trash2 } from 'lucide-react'
-import { importSessionsCSV, exportSessionsCSV } from '@/lib/csvUtility'
+import { importSessionsCSV, exportSessionsCSV, exportSessionsJSON } from '@/lib/csvUtility'
 import { useAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { supabase } from '@/lib/supabase'
@@ -9,6 +9,7 @@ export function BackupTab() {
   const { user } = useAuth()
   const [importing, setImporting] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [exportingJson, setExportingJson] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
@@ -58,16 +59,40 @@ export function BackupTab() {
       const link = document.createElement('a')
       const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
       link.setAttribute('href', url)
-      link.setAttribute('download', `pmexport${timestamp}.csv`)
+      link.setAttribute('download', `pbm-sessions-${timestamp}.csv`)
       link.style.visibility = 'hidden'
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
-      setSuccess('Data exported successfully!')
+      setSuccess('Sessions exported as CSV!')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to export CSV.')
     } finally {
       setExporting(false)
+    }
+  }
+
+  async function handleExportJSON() {
+    setExportingJson(true)
+    setError(null)
+    setSuccess(null)
+    try {
+      const jsonText = await exportSessionsJSON()
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+      link.setAttribute('href', url)
+      link.setAttribute('download', `pbm-sessions-${timestamp}.json`)
+      link.style.visibility = 'hidden'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      setSuccess('Full backup exported as JSON!')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export JSON.')
+    } finally {
+      setExportingJson(false)
     }
   }
 
@@ -115,20 +140,30 @@ export function BackupTab() {
           Import / Export Data
         </h3>
         <p className="text-xs text-[#A1A1AA]">
-          Import sessions from Poker Minder CSV exports, or backup your current cash sessions to a standard CSV file.
+          Export your sessions as a native CSV or full JSON backup. Import accepts the legacy Poker Minder CSV format to migrate historical data.
         </p>
       </div>
 
       <div className="flex flex-col gap-3">
-        {/* Export Button */}
-        <button
-          onClick={handleExport}
-          disabled={exporting}
-          className="flex items-center justify-center gap-2 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
-        >
-          <Download size={18} className="text-[#00A3FF]" />
-          {exporting ? 'Generating export...' : 'Export to CSV'}
-        </button>
+        {/* Export buttons */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={handleExport}
+            disabled={exporting}
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
+          >
+            <Download size={18} className="text-[#00A3FF]" />
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+          <button
+            onClick={handleExportJSON}
+            disabled={exportingJson}
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
+          >
+            <Download size={18} className="text-[#4ADE80]" />
+            {exportingJson ? 'Exporting…' : 'Export JSON'}
+          </button>
+        </div>
 
         {/* Import Input */}
         <label className="flex items-center justify-center gap-2 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 cursor-pointer transition-colors hover:bg-[#3F3F46] active:scale-98">
