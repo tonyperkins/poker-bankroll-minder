@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Menu, ChevronDown, ChevronUp } from 'lucide-react'
-import { useOpenCashSession } from '@/hooks/useSessions'
 import { useCashSessions } from '@/hooks/useSessions'
-import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
+import { useTournamentSessions } from '@/hooks/useTournaments'
 import { useAllGameConfigs } from '@/hooks/useGameConfigs'
 import { useAllVenues } from '@/hooks/useVenues'
 import { sessionProfit } from '@/types'
@@ -17,8 +16,6 @@ import {
 } from '@/lib/analytics'
 import { StatsCard } from '@/components/StatsCard'
 import { ProfitBreakdownCard } from './analytics/ProfitBreakdownCard'
-import { ActiveSessionCard } from './sessions/ActiveSessionCard'
-import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
 import { SessionFilterBar } from '@/components/SessionFilterBar'
 import { useGlobalFilters } from '@/lib/FilterContext'
 import { filterSessions } from '@/lib/filterSessions'
@@ -37,8 +34,6 @@ export function AnalyticsPage() {
   const [chartExpanded, setChartExpanded] = useState(true)
   const { filters, hasActiveFilters, hasAdvanced } = useGlobalFilters()
 
-  const openSession    = useOpenCashSession()
-  const openTournament = useOpenTournamentSession()
   const cashSessions   = useCashSessions()
   const tournSessions  = useTournamentSessions()
   const gameConfigs    = useAllGameConfigs()
@@ -126,11 +121,7 @@ export function AnalyticsPage() {
       {/* ── Page body ─────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 px-3 pb-4">
 
-        {/* Active session banners */}
-        {openSession    && <ActiveSessionCard session={openSession} />}
-        {openTournament && <ActiveTournamentCard session={openTournament} />}
-
-        {/* ── Stats card ──────────────────────────────────────────────────── */}
+        {/* Stats card */}
         <StatsCard sessions={filteredSessions} />
 
         {/* ── Chart card ─────────────────────────────────────────────────── */}

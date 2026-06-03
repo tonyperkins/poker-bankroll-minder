@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Menu } from 'lucide-react'
-import { useCashSessions } from '@/hooks/useSessions'
-import { useTournamentSessions } from '@/hooks/useTournaments'
+import { useCashSessions, useOpenCashSession } from '@/hooks/useSessions'
+import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
 import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { deriveGameLabel } from '@/types'
@@ -10,6 +10,8 @@ import { useGlobalFilters } from '@/lib/FilterContext'
 import { filterSessions } from '@/lib/filterSessions'
 import { SessionFilterBar } from '@/components/SessionFilterBar'
 import { StatsCard } from '@/components/StatsCard'
+import { ActiveSessionCard } from './sessions/ActiveSessionCard'
+import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
 import { SessionListItem } from './sessions/SessionListItem'
 import { NewSessionSheet } from './sessions/NewSessionSheet'
 import { NewPlayedSessionSheet } from './sessions/NewPlayedSessionSheet'
@@ -21,6 +23,8 @@ export function SessionsPage() {
   const [editSession,     setEditSession]     = useState<Session | null>(null)
 
   const { filters, hasActiveFilters } = useGlobalFilters()
+  const openSession  = useOpenCashSession()
+  const openTournament = useOpenTournamentSession()
   const cashSessions  = useCashSessions()
   const tournSessions = useTournamentSessions()
   const venues        = useVenues()
@@ -65,6 +69,9 @@ export function SessionsPage() {
 
       {/* ── Session list ─────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 px-3 pt-2 pb-4 min-h-[300px]">
+        {/* Live session banner — shown at top when a session is active */}
+        {openSession    && <ActiveSessionCard session={openSession} />}
+        {openTournament && <ActiveTournamentCard session={openTournament} />}
         {filteredSessions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/10 p-12 text-center flex flex-col items-center justify-center gap-2">
             <p className="text-sm font-semibold text-[#71717A]">No sessions found.</p>
