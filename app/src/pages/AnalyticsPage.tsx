@@ -145,12 +145,17 @@ export function AnalyticsPage() {
         {/* ── Metrics card — context-sensitive ───────────────────────────── */}
         <div className="rounded-xl bg-[#13131A] px-4 py-3.5 border border-white/5 shadow-xl flex flex-col gap-3">
 
-          {/* Big P&L */}
-          <p className={`text-3xl font-extrabold tracking-tight leading-none ${
-            filteredProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
-          }`}>
-            {filteredProfit >= 0 ? '+' : ''}{formatCurrency(filteredProfit)}
-          </p>
+          {/* Big P&L + date range */}
+          <div className="flex items-end justify-between gap-2">
+            <p className={`text-3xl font-extrabold tracking-tight leading-none ${
+              filteredProfit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
+            }`}>
+              {filteredProfit >= 0 ? '+' : ''}{formatCurrency(filteredProfit)}
+            </p>
+            <p className="text-[10px] font-semibold text-[#52525B] pb-0.5 shrink-0">
+              {chartData.length > 0 ? `${startDateStr} — ${endDateStr}` : ''}
+            </p>
+          </div>
 
           {/* Cash stats: $/hr | Win Rate | Avg Buy-in | Sessions */}
           {showCashStats && (
@@ -200,11 +205,8 @@ export function AnalyticsPage() {
         {/* ── Chart card ─────────────────────────────────────────────────── */}
         <div className="rounded-xl bg-[#13131A] px-3 pt-3 pb-2 border border-white/5 shadow-xl flex flex-col gap-2">
 
-          {/* Header: date range + expand toggle */}
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-[#71717A]">
-              {chartData.length > 0 ? `${startDateStr} — ${endDateStr}` : 'No data in range'}
-            </p>
+          {/* Header: expand toggle only */}
+          <div className="flex justify-end">
             <button
               onClick={() => setChartExpanded(v => !v)}
               className="flex items-center gap-1 text-[#71717A] hover:text-[#A1A1AA] transition-colors px-1.5 py-0.5 rounded-lg hover:bg-white/5"
