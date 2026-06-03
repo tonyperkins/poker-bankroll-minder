@@ -12,35 +12,71 @@ interface NewSessionSheetProps {
   onClose: () => void
 }
 
+const PREFS_KEY = 'new_session_prefs'
+
+interface SessionPrefs {
+  format: 'cash' | 'tournament'
+  venueId: string
+  gameConfigId: string
+  buyIn: string
+}
+
+function loadPrefs(): Partial<SessionPrefs> {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY)
+    return raw ? (JSON.parse(raw) as Partial<SessionPrefs>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function savePrefs(prefs: Partial<SessionPrefs>) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+  } catch {
+    // ignore
+  }
+}
+
 export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
   const { user } = useAuth()
   const venues = useVenues()
   const gameConfigs = useGameConfigs()
 
-  const [format, setFormat] = useState<'cash' | 'tournament'>('cash')
-  const [venueId, setVenueId] = useState('')
-  const [gameConfigId, setGameConfigId] = useState('')
+  const saved = loadPrefs()
+
+  const [format, setFormat]               = useState<'cash' | 'tournament'>(saved.format ?? 'cash')
+  const [venueId, setVenueId]             = useState(saved.venueId ?? '')
+  const [gameConfigId, setGameConfigId]   = useState(saved.gameConfigId ?? '')
   const [tournamentName, setTournamentName] = useState('')
+  const [buyIn, setBuyIn]                 = useState(saved.buyIn ?? '')
+  const [saving, setSaving]               = useState(false)
+  const [error, setError]                 = useState<string | null>(null)
+
+  // Fall back to first venue/game if saved ID is no longer valid
+  useEffect(() => {
+    if (venues.length > 0 && (!venueId || !venues.find(v => v.id === venueId))) {
+      setVenueId(venues[0].id)
+    }
+  }, [venues])  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (venues.length > 0 && !venueId) setVenueId(venues[0].id)
-  }, [venues, venueId])
-
-  useEffect(() => {
-    if (gameConfigs.length > 0 && !gameConfigId) setGameConfigId(gameConfigs[0].id)
-  }, [gameConfigs, gameConfigId])
-
-  const [buyIn, setBuyIn] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+    if (gameConfigs.length > 0 && (!gameConfigId || !gameConfigs.find(g => g.id === gameConfigId))) {
+      setGameConfigId(gameConfigs[0].id)
+    }
+  }, [gameConfigs])  // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleStart(e: React.FormEvent) {
     e.preventDefault()
     if (!user) return
     const amount = parseCents(buyIn)
-    if (!venueId) { setError('Select a venue'); return }
+    if (!venueId)      { setError('Select a venue'); return }
     if (!gameConfigId) { setError('Select a game'); return }
     if (!amount || amount <= 0) { setError('Enter a valid buy-in amount'); return }
+
+    // Persist selections before starting
+    savePrefs({ format, venueId, gameConfigId, buyIn })
+
     setSaving(true)
     if (format === 'cash') {
       await startCashSession(user.id, venueId, gameConfigId, amount)
@@ -52,8 +88,8 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
   }
 
   const hasVenues = venues.length > 0
-  const hasGames = gameConfigs.length > 0
-  const isCash = format === 'cash'
+  const hasGames  = gameConfigs.length > 0
+  const isCash    = format === 'cash'
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end">
@@ -84,7 +120,7 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
         {(!hasVenues || !hasGames) && (
           <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3 text-sm text-[var(--color-text-muted)]">
             {!hasVenues && <p>⚠ Add a venue in Settings before starting a session.</p>}
-            {!hasGames && <p>⚠ Add a game config in Settings before starting a session.</p>}
+            {!hasGames  && <p>⚠ Add a game config in Settings before starting a session.</p>}
           </div>
         )}
 
