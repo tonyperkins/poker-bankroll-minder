@@ -207,18 +207,19 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-          <button onClick={() => setShowBuyIn(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
-            <PlusCircle size={18} />
-            Rebuy
-          </button>
-          <button onClick={() => setShowExpense(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
-            <Receipt size={18} />
-            Expense
-          </button>
-          <button onClick={() => setShowClose(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
-            <CheckCircle size={18} />
-            Close
-          </button>
+            <button onClick={() => setShowBuyIn(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
+              <PlusCircle size={18} />
+              Rebuy
+            </button>
+            <button onClick={() => setShowExpense(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
+              <Receipt size={18} />
+              Expense
+            </button>
+            <button onClick={() => setShowClose(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
+              <CheckCircle size={18} />
+              Close
+            </button>
+          </div>
         </div>
       )}
     </div>
