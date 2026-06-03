@@ -88,7 +88,7 @@ export function StatsCard({ sessions }: StatsCardProps) {
       <div className="px-4 pt-3.5 pb-3 flex flex-col gap-2.5">
 
         {/* Row 1: P/L (left) · session count + win rate (right) */}
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <p className={cn(
             'text-3xl font-extrabold tracking-tight leading-none shrink-0',
             isPositive ? 'text-[#4ADE80]' : 'text-[#F87171]'
