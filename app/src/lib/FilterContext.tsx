@@ -35,8 +35,15 @@ export const EMPTY_FILTERS: SessionFilterState = {
 /** Resolved start/end date strings for the current filter state. */
 export function resolveFilterDates(f: SessionFilterState): { startDate: string; endDate: string } {
   if (f.datePreset === 'custom') return { startDate: f.startDate, endDate: f.endDate }
-  if (f.datePreset !== 'all') return computePresetDates(f.datePreset)
-  return { startDate: '', endDate: '' }
+  if (f.datePreset === 'all')    return { startDate: '', endDate: '' }
+  // Handle any presets not covered by computePresetDates (e.g. 60d)
+  if (f.datePreset === '60d') {
+    const now   = new Date()
+    const start = new Date(now)
+    start.setDate(start.getDate() - 60)
+    return { startDate: start.toISOString().split('T')[0], endDate: now.toISOString().split('T')[0] }
+  }
+  return computePresetDates(f.datePreset)
 }
 
 // ── Context ────────────────────────────────────────────────────────────────
