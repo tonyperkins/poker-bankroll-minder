@@ -61,3 +61,40 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
 3. Magic-link auth + the RLS-safe insert path.
 4. Log → Active Session → close flow (the fast-entry core), then Sessions list + detail.
 5. Dashboard + analytics last (all derived; cheap once data flows).
+
+## Shipped features (post-MVP — current state of the app)
+
+### Global filter system
+- `FilterContext` (localStorage-persisted) drives both the **Home (Analytics)** and **Sessions** tabs.
+- `SessionFilterBar` is always visible; sheet-level filters (date range, venue, stakes, game type)
+  show a clear × only when those specific options are set (format pill toggles are excluded).
+- `filterSessions()` is a pure util; pages never filter inline.
+
+### Shared StatsCard (`src/components/StatsCard.tsx`)
+Rendered identically on both Home and Sessions tabs:
+- Row 1: Total P/L (hero) | Sessions count (right) | Win Rate (right)
+- Row 2: $/hr (left) | Avg Buy-in (center) | Time Played (right) — `flex justify-between`
+- Filter summary strip: blue chips for active date/venue/stakes/game-type filters
+- `formatDuration` outputs hours+minutes only (`232h 15m`), no days.
+
+### Live session card (ActiveSessionCard / ActiveTournamentCard)
+- **Quick Tip row**: $1 $2 $3 $4 $5 $10 pill buttons that instantly log a tip expense.
+- **Expense list**: per-item rows with type label, amount, and working ✕ delete (calls `removeExpense`).
+- Default expense type: `tips` (not food_drink).
+- Card lives on the **Sessions tab** (removed from Home/Analytics tab).
+
+### New Session Sheet — last-used preferences
+- `localStorage` key `new_session_prefs` persists format, venueId, gameConfigId, buyIn.
+- Prefs written only on successful Start Session; cancelled opens do not overwrite.
+- Falls back gracefully to first valid option if a saved ID has been deleted.
+
+### Poker Tools — Odds Calculator accuracy
+- **Exhaustive enumeration** for all post-flop scenarios (≤ 200k runouts):
+  - River: 1 combo · Turn: 44 · Flop: 990 — all exact.
+- **Monte Carlo fallback** (corrected Fisher-Yates, 20k iterations) for pre-flop with many players.
+- Hand evaluator uses consistent base-15 powers to prevent kicker scoring collisions.
+- Results match PokerNews / 888 / CoinPoker reference calculators exactly for flop+.
+
+### Card picker UX (ToolsPage)
+- Rank digits are `text-xl font-black`; suit symbol unchanged (`text-base`).
+- Picker flyout has no height cap — all 4 suit rows visible; horizontal scroll per row.
