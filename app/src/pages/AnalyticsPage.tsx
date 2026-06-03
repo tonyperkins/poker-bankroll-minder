@@ -35,7 +35,7 @@ import {
 import { cn } from '@/lib/utils'
 
 export function AnalyticsPage() {
-  const [chartExpanded, setChartExpanded] = useState(false)
+  const [chartExpanded, setChartExpanded] = useState(true)
   const { filters, hasActiveFilters, hasAdvanced } = useGlobalFilters()
 
   const openSession    = useOpenCashSession()
