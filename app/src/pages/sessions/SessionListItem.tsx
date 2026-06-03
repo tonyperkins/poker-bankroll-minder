@@ -34,13 +34,13 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
     ? (session.cashOut !== undefined ? session.cashOut : null)
     : ((session as Extract<Session, { kind: 'tournament' }>).payout?.amount ?? 0)
 
-  const inLabel  = isCash ? 'Buy-in' : 'Entries'
+  const inLabel = isCash ? 'Buy-in' : 'Entries'
   const outLabel = isCash ? 'Cash-out' : 'Payout'
 
   return (
     <div
       className={cn(
-        "w-full rounded-xl bg-[#1E1E24]/60 pt-3 pb-0 px-3.5 pl-3 border border-[var(--color-border)]/40 transition-colors active:bg-[#1E1E24] flex flex-col gap-1.5 text-left overflow-hidden",
+        "w-full rounded-xl bg-[#1E1E24]/60 pt-3 pb-0 px-3.5 pl-3 border border-[var(--color-border)]/40 transition-colors active:bg-[#1E1E24] flex flex-col gap-0 text-left overflow-hidden",
         isCash ? "border-l-4 border-l-[#22c55e]" : "border-l-4 border-l-[#e6b65c]",
         onClick && "cursor-pointer"
       )}
@@ -52,7 +52,7 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
       </h3>
 
       {/* Row 2: Game + date (left) | Profit + rate (right) */}
-      <div className="flex justify-between items-end w-full gap-4 pb-2.5">
+      <div className="flex justify-between items-end w-full gap-4 pb-0">
         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
           <p className="text-xs font-semibold text-[#8b92a9] truncate">
             {gameLabel ?? '—'}
