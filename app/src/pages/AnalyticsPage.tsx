@@ -119,7 +119,7 @@ export function AnalyticsPage() {
     <div className="flex flex-col">
 
       {/* ── Sticky header ─────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-10 bg-[var(--color-background)] flex flex-col gap-3 px-4 pt-5 pb-3">
+      <div className="sticky top-0 z-10 bg-[var(--color-background)] flex flex-col gap-2 px-3 pt-3 pb-2">
 
         {/* Title */}
         <div className="flex items-center gap-3">
@@ -136,7 +136,7 @@ export function AnalyticsPage() {
       </div>
 
       {/* ── Page body ─────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 px-4 pb-6">
+      <div className="flex flex-col gap-2 px-3 pb-4">
 
         {/* Active session banners */}
         {openSession    && <ActiveSessionCard session={openSession} />}
