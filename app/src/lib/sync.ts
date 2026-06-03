@@ -23,6 +23,17 @@ import type {
 // each cycle rather than tracking incremental cursors — simpler and robust.
 // ---------------------------------------------------------------------------
 
+/** Parse an ISO-8601 or PostgreSQL timestamptz string to epoch milliseconds.
+ *  This normalises format differences ("...Z" vs "...+00:00") so comparisons
+ *  are always value-based, not lexicographic. */
+function epochMs(ts: string): number {
+  return new Date(ts).getTime()
+}
+
+/** Mutex — prevents overlapping sync cycles from the interval timer,
+ *  the `online` event, and `scheduleSync()` debounce. */
+let _syncing = false
+
 interface EntitySync<TLocal extends { id: string; updatedAt: string }> {
   table: () => Table<TLocal, string>
   remote: string
@@ -461,9 +472,9 @@ async function pullEntity<T extends { id: string; updatedAt: string }>(
   for (const row of data) {
     const remote = e.fromRow(row as Record<string, unknown>)
     const local = await table.get(remote.id)
-    // Last-write-wins by updatedAt. If the local copy has unsynced changes that
-    // are newer, keep it (it will be pushed next cycle).
-    if (!local || remote.updatedAt >= local.updatedAt) {
+    // Last-write-wins by updatedAt. Compare as epoch-ms so format differences
+    // between JS ISO ("…Z") and PG timestamptz ("…+00:00") don't matter.
+    if (!local || epochMs(remote.updatedAt) >= epochMs(local.updatedAt)) {
       await table.put(remote)
     }
   }
@@ -499,10 +510,21 @@ export async function pullAll(userId: string): Promise<void> {
   }
 }
 
-/** Full reconciliation cycle: push local changes, then pull remote winners. */
+/** Full reconciliation cycle: push local changes, then pull remote winners.
+ *  Protected by a mutex so overlapping calls (interval, online, debounce) are
+ *  silently dropped instead of interleaving. */
 export async function syncNow(userId: string): Promise<void> {
-  await pushDirty()
-  await pullAll(userId)
+  if (_syncing) {
+    console.warn('[sync] cycle already in progress — skipping')
+    return
+  }
+  _syncing = true
+  try {
+    await pushDirty()
+    await pullAll(userId)
+  } finally {
+    _syncing = false
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -515,6 +537,7 @@ export function scheduleSync(delayMs = 1500): void {
   if (pending) clearTimeout(pending)
   pending = setTimeout(() => {
     pending = null
+    if (_syncing) return  // don't pile up behind a running cycle
     pushDirty().catch((err) => console.error('[sync] scheduled push failed:', err))
   }, delayMs)
 }

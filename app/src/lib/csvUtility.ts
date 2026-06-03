@@ -159,6 +159,10 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
 
       const sessionId = generateDeterministicUUID('session', `${userId}:${startedAt}:${isTournament ? 'tournament' : 'cash'}`)
 
+      // Skip if this session already exists locally (idempotent re-import guard).
+      const existing = await db.sessions.get(sessionId)
+      if (existing) continue
+
       const rawExpenses: SessionExpense[] = expenseVal > 0
         ? [{ id: generateDeterministicUUID('expense', `${sessionId}:other`), type: 'other', amount: expenseVal }]
         : []
