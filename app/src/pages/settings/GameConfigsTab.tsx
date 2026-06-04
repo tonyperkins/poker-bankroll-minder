@@ -6,7 +6,6 @@ import { deriveGameLabel } from '@/types'
 import { generateUUID } from '@/lib/uuid'
 import { db } from '@/lib/db'
 import type { GameConfig, GameFamily, BettingStructure } from '@/types'
-import { SwipeToArchive } from './SwipeToArchive'
 
 function generateId() { return generateUUID() }
 
@@ -219,18 +218,17 @@ export function GameConfigsTab() {
       ) : (
         <ul className="flex flex-col gap-2">
           {configs.map(c => (
-            <SwipeToArchive key={c.id} onArchive={() => requestArchive(c)}>
-              <button
-                onClick={() => { setShowForm(false); setEditing(c) }}
-                className="list-row w-full text-left"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{deriveGameLabel(c)}</p>
-                  <p className="text-[10px] text-[var(--color-text-muted)] truncate">Tap to edit · Swipe to archive</p>
-                </div>
-                <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
-              </button>
-            </SwipeToArchive>
+            <button
+              key={c.id}
+              onClick={() => { setShowForm(false); setEditing(c) }}
+              className="list-row w-full text-left"
+            >
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{deriveGameLabel(c)}</p>
+                <p className="text-[10px] text-[var(--color-text-muted)] truncate">Tap to edit</p>
+              </div>
+              <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
+            </button>
           ))}
         </ul>
       )}

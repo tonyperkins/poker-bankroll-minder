@@ -203,7 +203,7 @@ function calculateChipChop(players: { name: string; stack: number }[], payouts: 
   if (totalStacks === 0) return players.map(() => 0);
 
   const firstPrize = payouts[0] || 0;
-  let chop = players.map(p => (p.stack / totalStacks) * totalPrize);
+  const chop = players.map(p => (p.stack / totalStacks) * totalPrize);
 
   // Cap at first prize and redistribute excess
   const capped = Array(players.length).fill(false);
@@ -270,7 +270,11 @@ function calculateICM(players: { name: string; stack: number }[], payouts: numbe
 
 // ── Main Page Component ───────────────────────────────────────────────────────
 
-export function ToolsPage() {
+interface ToolsPageProps {
+  embedded?: boolean
+}
+
+export function ToolsPage({ embedded = false }: ToolsPageProps) {
   const [activeTab, setActiveTab] = useState<'odds' | 'deal' | 'mratio'>('odds');
 
   // ── Odds Calculator State ──
@@ -396,7 +400,7 @@ export function ToolsPage() {
       if (cIdx === 0) {
         setActiveSelection({ type: 'player', index: pIdx, cardIdx: 1 });
       } else {
-        let nextPlayerIdx = pIdx + 1;
+        const nextPlayerIdx = pIdx + 1;
         if (nextPlayerIdx < playerHands.length) {
           setActiveSelection({ type: 'player', index: nextPlayerIdx, cardIdx: 0 });
         } else {
@@ -561,12 +565,14 @@ export function ToolsPage() {
         />
       )}
 
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
-          Poker Tools
-        </h1>
-      </div>
+      {/* Header — hidden when embedded inside MorePage's SubPage shell */}
+      {!embedded && (
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-extrabold tracking-tight text-white leading-tight">
+            Poker Tools
+          </h1>
+        </div>
+      )}
 
       {/* Tabs list matching quick filter style */}
       <div className="flex border-b border-white/5 pb-0.5">

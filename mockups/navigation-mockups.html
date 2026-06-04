@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Poker Bankroll Minder — Navigation Mockups (Hamburger + Settings)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    
+    :root {
+      --bg: #0D0D14;
+      --surface: #13131A;
+      --surface-raised: #1A1A22;
+      --border: rgba(255,255,255,0.08);
+      --text: #FFFFFF;
+      --muted: #A1A1AA;
+      --faint: #3F3F46;
+      --accent: #00A3FF;
+      --red: #F87171;
+    }
+    
+    body {
+      font-family: 'Inter', system_ui, sans-serif;
+    }
+    
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-weight: 600;
+    }
+
+    .phone {
+      width: 380px;
+      height: 780px;
+      border-radius: 52px;
+      padding: 10px;
+      background: linear-gradient(145deg, #1f2428, #0a0c10);
+      box-shadow: 
+        0 25px 70px -15px rgb(0 0 0 / 0.6),
+        0 0 0 1px rgba(255,255,255,0.06),
+        inset 0 0 0 1px rgba(255,255,255,0.04);
+      position: relative;
+      flex-shrink: 0;
+    }
+    
+    .phone::before {
+      content: '';
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 28px;
+      background: #000;
+      border-radius: 20px;
+      z-index: 10;
+    }
+    
+    .screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 42px;
+      background: var(--bg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+    }
+
+    .status-bar {
+      height: 28px;
+      background: rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #fff;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .app-header {
+      background: #0D0D14;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #A1A1AA;
+      border-radius: 10px;
+      transition: all 0.1s ease;
+    }
+    .icon-btn:hover {
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+    }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: #13131A;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 14px;
+      margin-bottom: 8px;
+    }
+
+    .tab-bar {
+      display: flex;
+      background: #0D0D14;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      padding: 8px 4px 20px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .nav-tab {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 10px;
+      color: #A1A1AA;
+      padding: 4px 0;
+    }
+    .nav-tab.active {
+      color: #22C55E;
+    }
+
+    .fab {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 52px;
+      height: 52px;
+      background: linear-gradient(145deg, #22C55E, #16A34A);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      box-shadow: 0 8px 20px -4px rgb(34 197 94 / 0.4);
+      z-index: 30;
+    }
+
+    .drawer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 78%;
+      background: #0D0D14;
+      border-right: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 4px 0 20px rgb(0 0 0 / 0.5);
+      z-index: 50;
+      transform: translateX(-100%);
+      transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .settings-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      background: #13131A;
+      border-radius: 9999px;
+      margin: 8px 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .settings-tabs::-webkit-scrollbar { display: none; }
+
+    .settings-tab {
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      border-radius: 9999px;
+      color: #A1A1AA;
+      transition: all .1s ease;
+    }
+    .settings-tab.active {
+      background: #1f2937;
+      color: #fff;
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+    }
+
+    .mock-label {
+      font-family: ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mock-label .badge {
+      background: #1f2937;
+      color: #94a3b8;
+      font-size: 9px;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .section-header {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #3F3F46;
+      padding: 0 4px;
+      margin: 12px 0 6px;
+    }
+
+    .app-surface {
+      background: #13131A;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-white py-8 px-6">
+  <div class="max-w-[1280px] mx-auto">
+    <!-- Header -->
+    <div class="mb-10">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-9 h-9 rounded-2xl bg-white/5 flex items-center justify-center">
+          <i class="fa-solid fa-bars text-xl text-white/70"></i>
+        </div>
+        <h1 class="text-4xl font-semibold tracking-tighter">Navigation Review — Hamburger &amp; Settings</h1>
+      </div>
+      <p class="text-lg text-zinc-400 max-w-2xl">Current implementation vs. proposed improvements for the left drawer, menu access, and settings "sub-menus". Built to match the live app's exact visual language (colors, spacing, components from TransactionsPage, SettingsPage, etc).</p>
+      
+      <div class="mt-4 flex gap-3 text-sm">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 text-red-400 text-xs font-medium">
+          <i class="fa-solid fa-exclamation-triangle"></i> 
+          CURRENT (as shipped)
+        </div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-medium">
+          <i class="fa-solid fa-check"></i> 
+          PROPOSED
+        </div>
+      </div>
+    </div>
+
+    <!-- CURRENT STATE SECTION -->
+    <div class="mb-12">
+      <div class="flex items-baseline gap-3 mb-5">
+        <h2 class="text-xl font-semibold tracking-tight">Current State (problems highlighted)</h2>
+        <span class="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">Matches live code + screenshots (05-hamburger-drawer.png, 03-fees, etc.)</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        
+        <!-- Current 1: Sessions with menu -->
+        <div>
+          <div class="mock-label mb-1.5"><span class="badge">CURRENT</span> Sessions tab — menu present</div>
+          <div class="phone mx-auto">
+            <div class="screen">
+              <!-- status -->
+              <div class="status-bar text-[10px] px-5">
+                <div>9:41</div>
+                <div class="flex items-center gap-1.5"><i class="fa-solid fa-signal text-[9px]"></i><i class="fa-solid fa-wifi text-[9px]"></i><i class="fa-solid fa-battery-full"></i></div>
+              </div>
+              
+              <!-- header matching SessionsPage -->
+              <div class="app-header px-4 pt-1 pb-2">
+                <button class="icon-btn"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div>
+                  <div class="font-semibold text-[21px] tracking-[-0.3px]">History</div>
+                </div>
+              </div>
+              
+              <div class="p-4 space-y-3 flex-1 overflow-hidden text-sm">
+                <!-- filter bar stub -->
+                <div class="flex gap-2">
+                  <div class="text-[10px] bg-white/5 px-3 py-1 rounded-xl text-white/60">All</div>
+                  <div class="text-[10px] px-3 py-1 rounded-xl text-white/60 border border-white/10">This month</div>
+                </div>
+                
+                <!-- stats stub -->
+                <div class="app-surface rounded-2xl p-4 text-xs">
+                  <div class="flex justify-between text-[13px]">
+                    <div><span class="font-semibold text-lg tabular-nums">+$1,842</span></div>
+                    <div class="text-right text-white/60">12 sessions<br><span class="text-emerald-400">67% win rate</span></div>
+                  </div>
+                </div>
+                
+                <div class="text-[10px] text-white/40 pt-2">Recent sessions list...</div>
+              </div>
+
+              <!-- bottom nav -->
+              <div class="tab-bar relative mt-auto text-[10px]">
+                <div class="nav-tab"><i class="fa-solid fa-home mb-0.5"></i><span>Home</span></div>
+                <div class="nav-tab active"><i class="fa-solid fa-clock mb-0.5"></i><span>Sessions</span></div>
+                <div class="fab"><i class="fa-solid fa-plus"></i></div>
+                <div class="nav-tab"><i class="fa-solid fa-dollar-sign mb-0.5"></i><span>Fees</span></div>
+                <div class="nav-tab"><i class="fa-solid fa-calculator mb-0.5"></i><span>Tools</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="text-[10px] text-center mt-2 text-emerald-400/70">Menu icon only here + on Home</div>
+        </div>
+
+        <!-- Current 2: Fees WITHOUT menu -->
+        <div>
+          <div class="mock-label mb-1.5"><span class="badge">CURRENT — PROBLEM</span> Fees tab — no menu access</div>
+          <div class="phone mx-auto">
+            <div class="screen">
+              <div class="status-bar text-[10px] px-5">
+                <div>9:41</div>
+                <div class="flex items-center gap-1.5"><i class="fa-solid fa-signal text-[9px]"></i><i class="fa-solid fa-wifi text-[9px]"></i><i class="fa-solid fa-battery-full"></i></div>
+              </div>
+              
+              <!-- Fees header (exact from TransactionsPage) — NO MENU ICON -->
+              <div class="flex items-center gap-3 px-4 py-3.5 border-b border-white/5 bg-[#0D0D14]">
+                <div class="flex-1 min-w-0">
+                  <div class="text-[15px] font-bold tracking-tight">Club Fees Ledger</div>
+                  <div class="text-[10px] font-semibold text-[#A1A1AA] uppercase tracking-widest">Memberships &amp; time purchases</div>
+                </div>
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/8 text-xs">
+                  <i class="fa-solid fa-receipt text-[10px]"></i>
+                  <span class="font-bold">2</span>
+                </div>
+              </div>
+              
+              <div class="p-4 flex-1 text-xs overflow-hidden">
+                <div class="app-surface rounded-2xl p-3 mb-3">
+                  <div class="text-[10px] text-white/60">Total Fees Spent</div>
+                  <div class="text-3xl font-extrabold text-[#F87171] tracking-tighter">$140</div>
+                </div>
+                
+                <div class="text-[10px] uppercase tracking-widest text-white/40 mb-1.5 mt-3 px-1">Fee History</div>
+                <div class="space-y-2">
+                  <div class="list-row py-2.5 text-xs">
+                    <div class="flex-1">Membership · TCH Social Austin</div>
+                    <div class="font-semibold text-[#F87171]">- $10</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tab-bar relative mt-auto text-[10px]">
+                <div class="nav-tab"><i class="fa-solid fa-home mb-0.5"></i><span>Home</span></div>
+                <div class="nav-tab"><i class="fa-solid fa-clock mb-0.5"></i><span>Sessions</span></div>
+                <div class="fab"><i class="fa-solid fa-plus"></i></div>
+                <div class="nav-tab active"><i class="fa-solid fa-dollar-sign mb-0.5"></i><span>Fees</span></div>
+                <div class="nav-tab"><i class="fa-solid fa-calculator mb-0.5"></i><span>Tools</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="text-[10px] text-center mt-2 text-red-400/80 font-medium">No way to open hamburger from here</div>
+        </div>
+
+        <!-- Current 3: Drawer -->
+        <div>
+          <div class="mock-label mb-1.5"><span class="badge">CURRENT</span> Drawer + deep link</div>
+          <div class="phone mx-auto relative">
+            <div class="screen overflow-hidden">
+              <div class="status-bar text-[10px] px-5">
+                <div>9:41</div>
+                <div class="flex items-center gap-1.5"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></div>
+              </div>
+              
+              <div class="app-header px-4">
+                <button onclick="showCurrentDrawer(this)" class="icon-btn"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="font-semibold text-xl tracking-tight">History</div>
+              </div>
+              
+              <div class="p-4 text-xs text-white/40">Main content dimmed when drawer open...</div>
+            </div>
+            
+            <!-- Drawer (hidden by default, toggled by JS) -->
+            <div id="current-drawer" class="drawer hidden">
+              <div class="p-5 border-b border-white/5">
+                <div class="font-bold text-xl tracking-tighter">Poker Bankroll Minder</div>
+                <div class="text-[10px] text-[#A1A1AA] font-semibold uppercase tracking-widest">Settings &amp; preferences</div>
+              </div>
+              
+              <div class="p-3 text-xs">
+                <div class="uppercase text-[#3F3F46] tracking-[0.5px] text-[9px] px-2 pb-1.5">Settings</div>
+                
+                <div class="space-y-px">
+                  <div class="flex items-center gap-3 px-3 py-[9px] rounded-xl hover:bg-white/5">
+                    <div class="w-8 h-8 rounded-xl bg-orange-500/15 flex items-center justify-center"><i class="fa-solid fa-map-pin text-orange-400"></i></div>
+                    <div class="flex-1 text-sm">
+                      <div class="font-semibold">Venues</div>
+                      <div class="text-[10px] text-[#A1A1AA]">Clubs &amp; card rooms</div>
+                    </div>
+                    <div class="text-white/30">›</div>
+                  </div>
+                  <div class="flex items-center gap-3 px-3 py-[9px] rounded-xl hover:bg-white/5">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center"><i class="fa-solid fa-gamepad text-emerald-400"></i></div>
+                    <div class="flex-1 text-sm">
+                      <div class="font-semibold">Game Configs</div>
+                      <div class="text-[10px] text-[#A1A1AA]">Stakes &amp; game types</div>
+                    </div>
+                    <div class="text-white/30">›</div>
+                  </div>
+                  <div class="flex items-center gap-3 px-3 py-[9px] rounded-xl hover:bg-white/5">
+                    <div class="w-8 h-8 rounded-xl bg-blue-500/15 flex items-center justify-center"><i class="fa-solid fa-user text-blue-400"></i></div>
+                    <div class="flex-1 text-sm">
+                      <div class="font-semibold">Account</div>
+                      <div class="text-[10px] text-[#A1A1AA]">Sign-in &amp; profile</div>
+                    </div>
+                    <div class="text-white/30">›</div>
+                  </div>
+                  <div class="flex items-center gap-3 px-3 py-[9px] rounded-xl hover:bg-white/5">
+                    <div class="w-8 h-8 rounded-xl bg-violet-500/15 flex items-center justify-center"><i class="fa-solid fa-download text-violet-400"></i></div>
+                    <div class="flex-1 text-sm">
+                      <div class="font-semibold">Import / Export</div>
+                      <div class="text-[10px] text-[#A1A1AA]">Backup &amp; restore data</div>
+                    </div>
+                    <div class="text-white/30">›</div>
+                  </div>
+                </div>
+                
+                <div class="h-px bg-white/5 my-2 mx-1"></div>
+                
+                <div class="flex items-center gap-3 px-3 py-[9px] rounded-xl">
+                  <div class="w-8 h-8 rounded-xl bg-blue-500/15 flex items-center justify-center"><i class="fa-solid fa-palette text-blue-400"></i></div>
+                  <div class="flex-1">
+                    <div class="font-semibold text-sm">Theme</div>
+                    <div class="text-[10px] text-[#A1A1AA]">Dark</div>
+                  </div>
+                  <div class="text-[10px] font-bold text-[#A1A1AA] tracking-wider">CYCLE</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="text-[10px] text-center mt-2 text-amber-400/80">Tapping a row closes drawer + opens full right slide SettingsPage directly to that sub (two overlays, dead list view inside SettingsPage)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROPOSED STATE -->
+    <div>
+      <div class="flex items-baseline gap-3 mb-5">
+        <h2 class="text-xl font-semibold tracking-tight text-emerald-400">Proposed Improvements</h2>
+        <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">Addresses brittleness, inconsistency, duplication, switching friction</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        
+        <!-- Proposed 1: Fees now has menu -->
+        <div>
+          <div class="mock-label mb-1.5"><span class="badge bg-emerald-900 text-emerald-300">PROPOSED</span> Consistent menu on every tab</div>
+          <div class="phone mx-auto">
+            <div class="screen">
+              <div class="status-bar text-[10px] px-5">
+                <div>9:41</div>
+                <div class="flex items-center gap-1.5"><i class="fa-solid fa-signal text-[9px]"></i><i class="fa-solid fa-wifi text-[9px]"></i><i class="fa-solid fa-battery-full"></i></div>
+              </div>
+              
+              <!-- NEW: Fees header WITH menu icon on left -->
+              <div class="flex items-center gap-3 px-4 py-3.5 border-b border-white/5 bg-[#0D0D14]">
+                <button class="icon-btn -ml-1"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="flex-1 min-w-0">
+                  <div class="text-[15px] font-bold tracking-tight">Club Fees Ledger</div>
+                  <div class="text-[10px] font-semibold text-[#A1A1AA] uppercase tracking-widest">Memberships &amp; time purchases</div>
+                </div>
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/8 text-xs">
+                  <i class="fa-solid fa-receipt text-[10px]"></i>
+                  <span class="font-bold">2</span>
+                </div>
+              </div>
+              
+              <div class="p-4 flex-1 text-xs overflow-hidden">
+                <div class="app-surface rounded-2xl p-3 mb-3">
+                  <div class="text-[10px] text-white/60">Total Fees Spent</div>
+                  <div class="text-3xl font-extrabold text-[#F87171] tracking-tighter">$140</div>
+                </div>
+                <div class="text-white/40 text-xs">Fee rows...</div>
+              </div>
+
+              <div class="tab-bar relative mt-auto text-[10px]">
+                <div class="nav-tab"><i class="fa-solid fa-home mb-0.5"></i><span>Home</span></div>
+                <div class="nav-tab"><i class="fa-solid fa-clock mb-0.5"></i><span>Sessions</span></div>
+                <div class="fab"><i class="fa-solid fa-plus"></i></div>
+                <div class="nav-tab active"><i class="fa-solid fa-dollar-sign mb-0.5"></i><span>Fees</span></div>
+                <div class="nav-tab"><i class="fa-solid fa-calculator mb-0.5"></i><span>Tools</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="text-[10px] text-center mt-2 text-emerald-400/70">Menu icon added to Fees (and Tools). Always available.</div>
+        </div>
+
+        <!-- Proposed 2: Drawer (kept for quick access) -->
+        <div>
+          <div class="mock-label mb-1.5"><span class="badge bg-emerald-900 text-emerald-300">PROPOSED</span> Drawer remains (quick shortcuts + theme)</div>
+          <div class="phone mx-auto relative">
+            <div class="screen">
+              <div class="status-bar text-[10px] px-5"><div>9:41</div><div class="flex gap-1.5 items-center"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></div></div>
+              <div class="app-header px-4"><button onclick="showProposedDrawer(this)" class="icon-btn"><i class="fa-solid fa-bars text-lg"></i></button><div class="font-semibold text-xl tracking-tight">History</div></div>
+              <div class="p-4 text-xs text-white/40">Content...</div>
+            </div>
+            
+            <div id="proposed-drawer" class="drawer hidden">
+              <div class="p-5 border-b border-white/5">
+                <div class="font-bold text-xl tracking-tighter">Poker Bankroll Minder</div>
+                <div class="text-[10px] text-[#A1A1AA] font-semibold uppercase tracking-widest">Settings &amp; preferences</div>
+              </div>
+              <div class="p-3">
+                <div class="uppercase text-[#3F3F46] tracking-[0.5px] text-[9px] px-2 pb-1.5">Quick settings</div>
+                
+                <div class="space-y-px text-sm">
+                  <div onclick="openProposedSettings(0, this)" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 cursor-pointer">
+                    <div class="w-8 h-8 rounded-xl bg-orange-500/15 flex items-center justify-center shrink-0"><i class="fa-solid fa-map-pin text-orange-400 text-sm"></i></div>
+                    <div class="min-w-0 flex-1"><div class="font-semibold">Venues</div><div class="text-[10px] text-[#A1A1AA]">Clubs &amp; card rooms</div></div>
+                  </div>
+                  <div onclick="openProposedSettings(1, this)" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 cursor-pointer">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center shrink-0"><i class="fa-solid fa-gamepad text-emerald-400 text-sm"></i></div>
+                    <div class="min-w-0 flex-1"><div class="font-semibold">Game Configs</div><div class="text-[10px] text-[#A1A1AA]">Stakes &amp; game types</div></div>
+                  </div>
+                  <div onclick="openProposedSettings(2, this)" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 cursor-pointer">
+                    <div class="w-8 h-8 rounded-xl bg-blue-500/15 flex items-center justify-center shrink-0"><i class="fa-solid fa-user text-blue-400 text-sm"></i></div>
+                    <div class="min-w-0 flex-1"><div class="font-semibold">Account</div><div class="text-[10px] text-[#A1A1AA]">Sign-in &amp; profile</div></div>
+                  </div>
+                  <div onclick="openProposedSettings(3, this)" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 cursor-pointer">
+                    <div class="w-8 h-8 rounded-xl bg-violet-500/15 flex items-center justify-center shrink-0"><i class="fa-solid fa-download text-violet-400 text-sm"></i></div>
+                    <div class="min-w-0 flex-1"><div class="font-semibold">Import / Export</div><div class="text-[10px] text-[#A1A1AA]">Backup &amp; restore data</div></div>
+                  </div>
+                </div>
+                
+                <div class="h-px bg-white/5 my-2 mx-1"></div>
+                
+                <!-- Improved theme -->
+                <div class="px-3 py-1">
+                  <div class="text-xs font-semibold mb-1.5 text-white/70">Theme</div>
+                  <div class="flex gap-1.5">
+                    <div class="w-6 h-6 rounded-full bg-zinc-900 ring-1 ring-white/30 cursor-pointer" title="Dark"></div>
+                    <div class="w-6 h-6 rounded-full bg-zinc-800 ring-1 ring-white/30 cursor-pointer" title="Dim"></div>
+                    <div class="w-6 h-6 rounded-full bg-[#111827] ring-1 ring-white/30 cursor-pointer" title="Dark HC"></div>
+                    <div class="w-6 h-6 rounded-full bg-zinc-200 ring-1 ring-white/30 cursor-pointer" title="Light"></div>
+                  </div>
+                  <div class="text-[10px] text-white/40 mt-1">Direct selection (no cycling)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="text-[10px] mt-2 text-emerald-400/70">Shortcuts still deep-link, but now land in a unified tabbed settings view.</div>
+        </div>
+
+        <!-- Proposed 3: Settings with horizontal tabs (the key improvement) -->
+        <div class="lg:col-span-1">
+          <div class="mock-label mb-1.5"><span class="badge bg-emerald-900 text-emerald-300">PROPOSED — KEY FIX</span> One settings surface + instant tab switching</div>
+          <div class="phone mx-auto">
+            <div class="screen">
+              <div class="status-bar text-[10px] px-5"><div>9:41</div><div class="flex gap-1.5 items-center"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></div></div>
+              
+              <!-- Settings header -->
+              <div class="flex items-center gap-3 px-4 py-3 border-b border-white/5 bg-[#0D0D14]">
+                <button class="icon-btn"><i class="fa-solid fa-arrow-left text-base"></i></button>
+                <div>
+                  <div class="font-semibold text-lg tracking-tight">Settings</div>
+                </div>
+              </div>
+              
+              <!-- Horizontal tab bar (the big improvement) -->
+              <div class="settings-tabs" id="settings-tab-bar">
+                <div onclick="switchSettingsTab(0, this)" class="settings-tab active cursor-pointer" data-tab="0">Venues</div>
+                <div onclick="switchSettingsTab(1, this)" class="settings-tab cursor-pointer" data-tab="1">Game Configs</div>
+                <div onclick="switchSettingsTab(2, this)" class="settings-tab cursor-pointer" data-tab="2">Account</div>
+                <div onclick="switchSettingsTab(3, this)" class="settings-tab cursor-pointer" data-tab="3">Import / Export</div>
+              </div>
+              
+              <!-- Dynamic content -->
+              <div class="flex-1 overflow-auto p-4 text-sm" id="settings-content">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+          <div class="text-[10px] text-center mt-2 text-emerald-400/70">No more closing the whole overlay to switch subs. Deep links from drawer or "add in Settings" warnings still work (pre-selects the tab).</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary callouts -->
+    <div class="mt-12 max-w-3xl mx-auto bg-zinc-900 border border-white/5 rounded-3xl p-6 text-sm">
+      <div class="font-semibold mb-3 tracking-tight">Summary of changes in the proposal</div>
+      <ul class="space-y-2 text-zinc-300">
+        <li class="flex gap-2"><span class="text-emerald-400 mt-1">•</span> <strong>Menu icon on every tab</strong> (including Fees and Tools) via a shared <code>&lt;MenuButton&gt;</code> + context (kills the brittle click-capture + class sniffing).</li>
+        <li class="flex gap-2"><span class="text-emerald-400 mt-1">•</span> <strong>Single canonical settings experience</strong> with horizontal tabs (directly fulfills the "Settings tab bar" intent from spec.md while keeping the hamburger as entry point).</li>
+        <li class="flex gap-2"><span class="text-emerald-400 mt-1">•</span> <strong>Drawer kept</strong> for fast icon-driven access + improved theme picker (swatches instead of "CYCLE"). Shortcuts deep-link by pre-selecting the tab.</li>
+        <li class="flex gap-2"><span class="text-emerald-400 mt-1">•</span> <strong>Dead code removed</strong>: the unreachable plain list inside SettingsPage and complex deepLinked back logic go away.</li>
+        <li class="flex gap-2"><span class="text-emerald-400 mt-1">•</span> Switching between Venues ↔ Account now takes one tap instead of close → reopen drawer → choose again.</li>
+      </ul>
+    </div>
+
+    <div class="text-center mt-8 text-xs text-zinc-500">Open this file in a browser for the interactive versions (click the menu icons and the tabs). The generated images above show the key states at a glance.</div>
+  </div>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    function initTailwind() {
+      document.documentElement.style.setProperty('--accent', '#00A3FF');
+    }
+    
+    let currentDrawerOpen = false;
+    
+    function showCurrentDrawer(btn) {
+      const phone = btn.closest('.phone');
+      const drawer = phone.querySelector('#current-drawer');
+      if (!drawer) return;
+      
+      drawer.classList.toggle('hidden');
+      drawer.classList.toggle('open');
+      
+      // close on outside click simulation
+      setTimeout(() => {
+        document.addEventListener('click', function handler(e) {
+          if (!drawer.contains(e.target) && !btn.contains(e.target)) {
+            drawer.classList.add('hidden');
+            drawer.classList.remove('open');
+            document.removeEventListener('click', handler);
+          }
+        }, { once: true });
+      }, 10);
+    }
+    
+    function showProposedDrawer(btn) {
+      const phone = btn.closest('.phone');
+      const drawer = phone.querySelector('#proposed-drawer');
+      if (!drawer) return;
+      drawer.classList.toggle('hidden');
+      drawer.classList.toggle('open');
+    }
+    
+    // Settings content data
+    const settingsContents = [
+      // 0: Venues
+      `<div>
+        <div class="flex justify-between items-center mb-3 px-1">
+          <div class="uppercase text-[10px] font-bold tracking-widest text-white/40">Venue Groups</div>
+          <button class="icon-btn w-7 h-7 text-xs"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        <div class="text-xs text-white/50 mb-4">No venue groups yet.</div>
+        
+        <div class="flex justify-between items-center mb-2 px-1">
+          <div class="uppercase text-[10px] font-bold tracking-widest text-white/40">Venues</div>
+          <button class="icon-btn w-7 h-7 text-xs"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        
+        <div class="list-row"><div class="flex-1"><div class="font-medium">TCH Social Austin</div><div class="text-[10px] text-white/50">Tap to edit · Swipe to archive</div></div><span class="text-white/30">›</span></div>
+        <div class="list-row"><div class="flex-1"><div class="font-medium">Hollywood Park Casino</div><div class="text-[10px] text-white/50">Tap to edit · Swipe to archive</div></div><span class="text-white/30">›</span></div>
+      </div>`,
+      
+      // 1: Game Configs
+      `<div>
+        <div class="flex justify-between items-center mb-3 px-1">
+          <div class="uppercase text-[10px] font-bold tracking-widest text-white/40">Game Configs</div>
+          <button class="icon-btn w-7 h-7 text-xs"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        <div class="list-row"><div class="flex-1"><div class="font-medium">1/2 NLHE</div><div class="text-[10px] text-white/50">Tap to edit · Swipe to archive</div></div><span class="text-white/30">›</span></div>
+        <div class="list-row"><div class="flex-1"><div class="font-medium">2/5 NLHE</div><div class="text-[10px] text-white/50">Tap to edit · Swipe to archive</div></div><span class="text-white/30">›</span></div>
+      </div>`,
+      
+      // 2: Account
+      `<div class="space-y-4 px-1 pt-1">
+        <div class="app-surface rounded-2xl p-4 text-xs">
+          <div class="text-white/50 text-[10px]">Signed in as</div>
+          <div class="font-medium">you@example.com</div>
+        </div>
+        <div class="app-surface rounded-2xl p-4 text-xs flex items-center justify-between">
+          <div>Sync status: <span class="text-emerald-400">Synced 2m ago</span></div>
+          <button class="text-xs text-[#00A3FF] font-semibold">Sync now</button>
+        </div>
+        <button class="w-full py-2.5 text-xs font-semibold rounded-2xl border border-white/10 bg-white/5">Sign out</button>
+      </div>`,
+      
+      // 3: Backup
+      `<div class="px-1 space-y-4">
+        <div class="grid grid-cols-2 gap-2">
+          <button class="app-surface rounded-2xl p-3 text-center text-xs"><i class="fa-solid fa-download mb-1 block"></i>Export CSV</button>
+          <button class="app-surface rounded-2xl p-3 text-center text-xs"><i class="fa-solid fa-download mb-1 block text-emerald-400"></i>Export JSON</button>
+        </div>
+        <button class="w-full app-surface rounded-2xl p-3 text-xs flex items-center justify-center gap-2"><i class="fa-solid fa-upload"></i> Import from CSV</button>
+        
+        <div class="border border-red-500/30 bg-red-500/5 text-red-400 rounded-2xl p-3 text-xs">
+          <div class="font-semibold mb-1">Danger Zone</div>
+          <div class="text-[10px]">Wipe all data</div>
+        </div>
+      </div>`
+    ];
+    
+    function switchSettingsTab(tabIndex, el) {
+      // deactivate all
+      document.querySelectorAll('#settings-tab-bar .settings-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      
+      const content = document.getElementById('settings-content');
+      content.innerHTML = settingsContents[tabIndex];
+    }
+    
+    function openProposedSettings(tabIndex, clickedRow) {
+      // Close drawer
+      const drawer = clickedRow.closest('.drawer');
+      if (drawer) {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('open');
+      }
+      
+      // Find the phone and switch to the settings view (simplified - in real would open the overlay)
+      const phone = clickedRow.closest('.phone');
+      if (!phone) return;
+      
+      // For demo, replace the screen content with the settings one (simulates opening the settings sheet)
+      const screen = phone.querySelector('.screen');
+      const original = screen.innerHTML;
+      
+      screen.innerHTML = `
+        <div class="status-bar text-[10px] px-5"><div>9:41</div><div class="flex gap-1.5 items-center"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></div></div>
+        
+        <div class="flex items-center gap-3 px-4 py-3 border-b border-white/5 bg-[#0D0D14]">
+          <button onclick="location.reload()" class="icon-btn"><i class="fa-solid fa-arrow-left text-base"></i></button>
+          <div class="font-semibold text-lg tracking-tight">Settings</div>
+        </div>
+        
+        <div class="settings-tabs" id="demo-tabs">
+          <div onclick="switchDemoTab(0,this)" class="settings-tab ${tabIndex===0?'active':''}" data-tab="0">Venues</div>
+          <div onclick="switchDemoTab(1,this)" class="settings-tab ${tabIndex===1?'active':''}" data-tab="1">Game Configs</div>
+          <div onclick="switchDemoTab(2,this)" class="settings-tab ${tabIndex===2?'active':''}" data-tab="2">Account</div>
+          <div onclick="switchDemoTab(3,this)" class="settings-tab ${tabIndex===3?'active':''}" data-tab="3">Import / Export</div>
+        </div>
+        
+        <div class="p-4 text-sm" id="demo-content"></div>
+      `;
+      
+      // set initial content
+      setTimeout(() => {
+        const c = screen.querySelector('#demo-content');
+        if (c) c.innerHTML = settingsContents[tabIndex];
+        
+        // attach switch handler
+        window.switchDemoTab = function(idx, tabEl) {
+          document.querySelectorAll('#demo-tabs .settings-tab').forEach(t => t.classList.remove('active'));
+          tabEl.classList.add('active');
+          c.innerHTML = settingsContents[idx];
+        };
+      }, 20);
+    }
+    
+    function initSettingsDemo() {
+      // Seed the main proposed settings phone on load
+      const content = document.getElementById('settings-content');
+      if (content) {
+        content.innerHTML = settingsContents[0];
+      }
+    }
+    
+    function init() {
+      initTailwind();
+      initSettingsDemo();
+      
+      // Bonus: clicking anywhere on a phone frame with "CURRENT" label can hint at the problem
+      console.log('%c[Mockups] Navigation mockups ready. Click menu icons in the demo phones for interactive drawer/settings behavior.', 'color:#666');
+    }
+    
+    window.onload = init;
+  </script>
+</body>
+</html>
