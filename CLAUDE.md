@@ -64,6 +64,18 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
 
 ## Shipped features (post-MVP — current state of the app)
 
+### Navigation
+- **Bottom tab bar**: `Home` | `Sessions` | `[+ FAB]` | `Fees` | `Tools` — no Settings tab.
+- **Hamburger drawer** (slide from left): contains all Settings shortcuts (Venues, Game Configs,
+  Account, Import/Export) each with icon + description + chevron, plus Theme toggle.
+  Each shortcut deep-links directly into the relevant Settings sub-section.
+- **Settings page** (`src/pages/SettingsPage.tsx`): full-screen slide-from-right overlay;
+  accepts `onClose` + optional `initialSection` prop. Without `initialSection` it shows a
+  grouped list of sections; with it, opens that sub-section directly. Back button pops to
+  the section list; second back closes entirely.
+- **Hamburger trigger**: still uses `onClickCapture` + `.icon-btn` class + SVG class
+  string-sniff in `App.tsx` (H4 — deferred, works but brittle).
+
 ### Global filter system
 - `FilterContext` (localStorage-persisted) drives both the **Home (Analytics)** and **Sessions** tabs.
 - `SessionFilterBar` is always visible; sheet-level filters (date range, venue, stakes, game type)
@@ -82,6 +94,15 @@ Rendered identically on both Home and Sessions tabs:
 - **Expense list**: per-item rows with type label, amount, and working ✕ delete (calls `removeExpense`).
 - Default expense type: `tips` (not food_drink).
 - Card lives on the **Sessions tab** (removed from Home/Analytics tab).
+
+### Club Fees Ledger (`src/pages/TransactionsPage.tsx`)
+- Lives on the **Fees** bottom tab — rendered inline as a normal page, not a modal overlay.
+- Sticky header with transaction count pill; no back button (bottom nav handles navigation).
+- **KPI card**: total spend + split breakdown (Memberships / Time Purchase) each with
+  colored icon (purple `CreditCard` / blue `Clock`).
+- **Transactions grouped by calendar month** with month-total subtotal in the divider.
+- Each row: type icon, name, venue badge, date + formatted period range, amount, delete button.
+- `onClose` prop retained (typed `_onClose`) for API compatibility; unused in tab context.
 
 ### New Session Sheet — last-used preferences
 - `localStorage` key `new_session_prefs` persists format, venueId, gameConfigId, buyIn.
