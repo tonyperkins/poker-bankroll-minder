@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Menu } from 'lucide-react'
 import { useCashSessions, useOpenCashSession } from '@/hooks/useSessions'
 import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
 import { useVenues } from '@/hooks/useVenues'
@@ -15,14 +14,7 @@ import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
 import { SessionListItem } from './sessions/SessionListItem'
 import { EditSessionSheet } from './sessions/EditSessionSheet'
 
-interface SessionsPageProps {
-  showActiveSheet: boolean
-  setShowActiveSheet: (v: boolean) => void
-  showPlayedSheet: boolean
-  setShowPlayedSheet: (v: boolean) => void
-}
-
-export function SessionsPage({ showActiveSheet: _showActiveSheet, setShowActiveSheet: _setShowActiveSheet, showPlayedSheet: _showPlayedSheet, setShowPlayedSheet: _setShowPlayedSheet }: SessionsPageProps) {
+export function SessionsPage() {
   const [editSession, setEditSession] = useState<Session | null>(null)
 
   const { filters, hasActiveFilters } = useGlobalFilters()
@@ -52,16 +44,6 @@ export function SessionsPage({ showActiveSheet: _showActiveSheet, setShowActiveS
 
       {/* ── Sticky Header ───────────────────────────────────────────────── */}
       <div className="sticky top-0 z-10 bg-[var(--color-background)] flex flex-col gap-2 px-3 pt-3 pb-2">
-
-        {/* Title */}
-        <div className="flex items-center gap-3">
-          <button className="icon-btn text-white hover:bg-white/10">
-            <Menu size={24} />
-          </button>
-          <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
-            History
-          </h1>
-        </div>
 
         {/* Filter bar — always visible */}
         <SessionFilterBar />

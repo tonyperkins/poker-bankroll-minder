@@ -1,24 +1,17 @@
-import { useState } from 'react'
-import { ChevronDown, ChevronUp, Menu } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useCashSessions } from '@/hooks/useSessions'
 import { useTournamentSessions } from '@/hooks/useTournaments'
 import { useAllGameConfigs } from '@/hooks/useGameConfigs'
-import { useAllVenues } from '@/hooks/useVenues'
+import { useVenues } from '@/hooks/useVenues'
 import { sessionProfit } from '@/types'
-import type { GameConfig, Venue } from '@/types'
 import { formatCurrency } from '@/lib/utils'
-import {
-  tournamentROI,
-  tournamentITM,
-  profitByVenue,
-  profitByGameFamily,
-  profitByStake,
-} from '@/lib/analytics'
 import { StatsCard } from '@/components/StatsCard'
-import { ProfitBreakdownCard } from './analytics/ProfitBreakdownCard'
 import { SessionFilterBar } from '@/components/SessionFilterBar'
+import { ProfitBreakdownCard } from '@/pages/analytics/ProfitBreakdownCard'
 import { useGlobalFilters } from '@/lib/FilterContext'
 import { filterSessions } from '@/lib/filterSessions'
+import { profitByVenue, profitByStake } from '@/lib/analytics'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -36,7 +29,10 @@ export function AnalyticsPage() {
   const cashSessions   = useCashSessions()
   const tournSessions  = useTournamentSessions()
   const gameConfigs    = useAllGameConfigs()
-  const venues         = useAllVenues()
+  const venues         = useVenues()
+
+  const venuesById    = useMemo(() => new Map(venues.map(v => [v.id, v])), [venues])
+  const configsById   = useMemo(() => new Map(gameConfigs.map(c => [c.id, c])), [gameConfigs])
 
   // Chart needs chronological order (oldest → newest)
   const filteredSessions = filterSessions(
@@ -61,6 +57,15 @@ export function AnalyticsPage() {
       profit,
     }
   })
+
+  const byVenue = useMemo(
+    () => profitByVenue(filteredSessions.filter(s => s.endedAt), venuesById),
+    [filteredSessions, venuesById]
+  )
+  const byStake = useMemo(
+    () => profitByStake(filteredSessions.filter(s => s.endedAt), configsById),
+    [filteredSessions, configsById]
+  )
 
   // X-axis ticks: show month + day for normal ranges; fall back to month + year
   // only when the data spans more than one calendar year (avoids every tick
@@ -92,37 +97,11 @@ export function AnalyticsPage() {
   const xTicks = xTickIndices.map(i => chartData[i]?.ts).filter(Boolean)
 
 
-  // ── Stats ────────────────────────────────────────────────────────────────
-
-  const configsById = new Map<string, GameConfig>(gameConfigs.map(c => [c.id, c as GameConfig]))
-  const venuesById  = new Map<string, Venue>(venues.map(v => [v.id, v as Venue]))
-
-  const byVenue = profitByVenue(filteredSessions, venuesById)
-  const byGame  = profitByGameFamily(filteredSessions, configsById)
-  const byStake = profitByStake(filteredSessions, configsById)
-
-  // ROI / ITM computed but not yet rendered — deferred to tournament analytics panel (spec §7)
-  const _roi = tournamentROI(filteredSessions)
-  const _itm = tournamentITM(filteredSessions)
-  void _roi; void _itm
-
   return (
     <div className="flex flex-col">
 
       {/* ── Sticky header ─────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-10 bg-[var(--color-background)] flex flex-col gap-2 px-3 pt-3 pb-2">
-
-        {/* Title */}
-        <div className="flex items-center gap-3">
-          <button className="icon-btn text-white hover:bg-white/10">
-            <Menu size={24} />
-          </button>
-          <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
-            Poker Bankroll Minder
-          </h1>
-        </div>
-
-        {/* Filter bar — always visible */}
+      <div className="sticky top-0 z-10 bg-[var(--color-background)] px-3 pt-3 pb-2">
         <SessionFilterBar />
       </div>
 
@@ -214,9 +193,18 @@ export function AnalyticsPage() {
           </div>
         </div>
 
-        <ProfitBreakdownCard title="Profit by Venue" groups={byVenue} />
-        <ProfitBreakdownCard title="Profit by Game"  groups={byGame}  />
-        <ProfitBreakdownCard title="Profit by Stake" groups={byStake} />
+        {/* ── Breakdown cards ─────────────────────────────────────────── */}
+        <ProfitBreakdownCard
+          title="Profit by Venue"
+          groups={byVenue}
+          emptyLabel="No finished sessions yet"
+        />
+        <ProfitBreakdownCard
+          title="Profit by Stake"
+          groups={byStake}
+          emptyLabel="No finished sessions yet"
+        />
+
       </div>
     </div>
   )

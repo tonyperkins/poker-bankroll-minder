@@ -7,7 +7,6 @@ import { parseCents, centsToInput } from '@/lib/money'
 import { generateUUID } from '@/lib/uuid'
 import { db } from '@/lib/db'
 import type { Venue, VenueGroup } from '@/types'
-import { SwipeToArchive } from './SwipeToArchive'
 
 function generateId() { return generateUUID() }
 
@@ -161,31 +160,28 @@ function VenueForm({ initial, userId, venueGroups, onSave, onCancel }: VenueForm
   )
 }
 
-// ── Venue row with swipe-to-archive ──────────────────────────────────────────
+// ── Venue row ────────────────────────────────────────────────────────────────
 
 interface VenueRowProps {
   venue: Venue
   onEdit: () => void
-  onArchiveRequest: () => void
 }
 
-function VenueRow({ venue, onEdit, onArchiveRequest }: VenueRowProps) {
+function VenueRow({ venue, onEdit }: VenueRowProps) {
   return (
-    <SwipeToArchive onArchive={onArchiveRequest}>
-      <button
-        onClick={onEdit}
-        className="list-row w-full text-left"
-      >
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate">{venue.name}</p>
-          <p className="text-[10px] text-[var(--color-text-muted)] truncate">
-            {venue.currentHourlyRate ? `${formatCurrency(venue.currentHourlyRate)}/hr · ` : ''}
-            Tap to edit · Swipe to archive
-          </p>
-        </div>
-        <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
-      </button>
-    </SwipeToArchive>
+    <button
+      onClick={onEdit}
+      className="list-row w-full text-left"
+    >
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium truncate">{venue.name}</p>
+        <p className="text-[10px] text-[var(--color-text-muted)] truncate">
+          {venue.currentHourlyRate ? `${formatCurrency(venue.currentHourlyRate)}/hr · ` : ''}
+          Tap to edit
+        </p>
+      </div>
+      <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
+    </button>
   )
 }
 
@@ -270,15 +266,17 @@ export function VenuesTab() {
         ) : (
           <ul className="flex flex-col gap-2">
             {venueGroups.map(g => (
-              <SwipeToArchive key={g.id} onArchive={() => requestArchiveGroup(g)}>
-                <button onClick={() => setForm({ type: 'editGroup', group: g })} className="list-row w-full text-left">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{g.name}</p>
-                    <p className="text-[10px] text-[var(--color-text-muted)] truncate">Tap to edit · Swipe to archive</p>
-                  </div>
-                  <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
-                </button>
-              </SwipeToArchive>
+              <button
+                key={g.id}
+                onClick={() => setForm({ type: 'editGroup', group: g })}
+                className="list-row w-full text-left"
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{g.name}</p>
+                  <p className="text-[10px] text-[var(--color-text-muted)] truncate">Tap to edit</p>
+                </div>
+                <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
+              </button>
             ))}
           </ul>
         )}
@@ -317,7 +315,6 @@ export function VenuesTab() {
                 key={v.id}
                 venue={v}
                 onEdit={() => setForm({ type: 'editVenue', venue: v })}
-                onArchiveRequest={() => requestArchiveVenue(v)}
               />
             ))}
           </ul>

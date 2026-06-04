@@ -31,11 +31,11 @@ export function AddSessionFAB({
       {/* Floating Action Menu — anchored above nav bar center */}
       <div className="fixed bottom-[14px] left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 safe-area-pb">
         {isOpen && (
-          <div className="flex flex-col items-end gap-2.5 mb-1.5 animate-in fade-in slide-in-from-bottom-8 duration-200">
-            {/* New active session (top) */}
-            <div className="flex items-center gap-2.5">
-              <span className="rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
-                New active session
+          <div className="flex flex-col items-center gap-2.5 mb-1.5 animate-in fade-in slide-in-from-bottom-8 duration-200">
+            {/* New active session (top — most left) */}
+            <div className="relative flex items-center justify-center w-11" style={{ transform: 'translateX(80px)' }}>
+              <span className="absolute right-[calc(100%+10px)] rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
+                Active
               </span>
               <button
                 onClick={() => {
@@ -49,9 +49,9 @@ export function AddSessionFAB({
             </div>
 
             {/* New played session */}
-            <div className="flex items-center gap-2.5">
-              <span className="rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
-                New played session
+            <div className="relative flex items-center justify-center w-11" style={{ transform: 'translateX(52px)' }}>
+              <span className="absolute right-[calc(100%+10px)] rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
+                Played
               </span>
               <button
                 onClick={() => {
@@ -65,9 +65,9 @@ export function AddSessionFAB({
             </div>
 
             {/* Purchase Time */}
-            <div className="flex items-center gap-2.5">
-              <span className="rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
-                Purchase time
+            <div className="relative flex items-center justify-center w-11" style={{ transform: 'translateX(28px)' }}>
+              <span className="absolute right-[calc(100%+10px)] rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
+                Time
               </span>
               <button
                 onClick={() => {
@@ -81,9 +81,9 @@ export function AddSessionFAB({
             </div>
 
             {/* Purchase Membership */}
-            <div className="flex items-center gap-2.5">
-              <span className="rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
-                Purchase membership
+            <div className="relative flex items-center justify-center w-11" style={{ transform: 'translateX(10px)' }}>
+              <span className="absolute right-[calc(100%+10px)] rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
+                Membership
               </span>
               <button
                 onClick={() => {
@@ -96,10 +96,10 @@ export function AddSessionFAB({
               </button>
             </div>
 
-            {/* New note */}
-            <div className="flex items-center gap-2.5">
-              <span className="rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
-                New note
+            {/* New note (bottom — closest to center) */}
+            <div className="relative flex items-center justify-center w-11" style={{ transform: 'translateX(0px)' }}>
+              <span className="absolute right-[calc(100%+10px)] rounded-full bg-zinc-900/95 border border-white/10 backdrop-blur-md px-3 py-1 text-[15px] font-bold tracking-wider text-zinc-100 shadow-xl shadow-black/40 whitespace-nowrap uppercase">
+                Note
               </span>
               <button
                 onClick={() => onToggle()}

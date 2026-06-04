@@ -247,20 +247,6 @@ export function TransactionsPage({ onClose: _onClose }: TransactionsPageProps) {
   return (
     <div className="flex flex-col bg-[var(--color-background)] min-h-full">
 
-      {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/5 bg-[#0D0D14] sticky top-0 z-10">
-        <div className="flex-1 min-w-0">
-          <h1 className="text-base font-bold text-white leading-tight tracking-tight">Club Fees Ledger</h1>
-          <p className="text-[10px] font-semibold text-[#A1A1AA] uppercase tracking-widest">
-            Memberships &amp; time purchases
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/8">
-          <Receipt size={11} className="text-[#D4D4D8]" />
-          <span className="text-[11px] font-bold text-[#D4D4D8]">{transactions.length}</span>
-        </div>
-      </div>
-
       <div className="flex-1 pb-6">
 
         {/* ── KPI strip ───────────────────────────────────────────────── */}
@@ -268,7 +254,13 @@ export function TransactionsPage({ onClose: _onClose }: TransactionsPageProps) {
           <div className="rounded-2xl bg-[#13131A] border border-white/5 overflow-hidden">
             {/* Total */}
             <div className="px-5 pt-4 pb-3 border-b border-white/5">
-              <p className="text-[10px] font-bold text-[#A1A1AA] uppercase tracking-widest mb-1">Total Fees Spent</p>
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-[10px] font-bold text-[#A1A1AA] uppercase tracking-widest">Total Fees Spent</p>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/8">
+                  <Receipt size={11} className="text-[#D4D4D8]" />
+                  <span className="text-[11px] font-bold text-[#D4D4D8]">{transactions.length}</span>
+                </div>
+              </div>
               <p className="text-3xl font-extrabold tracking-tight text-[#F87171]">
                 {formatCurrency(totalSpend)}
               </p>
@@ -314,6 +306,9 @@ export function TransactionsPage({ onClose: _onClose }: TransactionsPageProps) {
                   {/* Month header */}
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-bold text-[#A1A1AA] uppercase tracking-widest">{month}</span>
+                    <span className="text-[10px] font-bold text-[#52525B] tabular-nums">
+                      {grouped[month].length}
+                    </span>
                     <div className="flex-1 h-px bg-white/5" />
                     <span className="text-[10px] font-bold text-[#A1A1AA]">
                       {formatCurrency(grouped[month].reduce((s, t) => s + (t.amount || 0), 0))}
