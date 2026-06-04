@@ -85,7 +85,6 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
     setSaving(false)
   }
 
-  const totalExpenses = session.expenses.reduce((s, e) => s + e.amount, 0)
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-[var(--color-accent)] bg-[var(--color-surface)] p-4">

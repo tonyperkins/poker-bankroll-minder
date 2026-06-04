@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Menu, Calculator, Trash2, X, Plus, RotateCcw, Award, Coins, ShieldAlert } from 'lucide-react'
+import { Trash2, X, Plus, RotateCcw, Award, Coins, ShieldAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 // ── Types and Helper Constants ────────────────────────────────────────────────

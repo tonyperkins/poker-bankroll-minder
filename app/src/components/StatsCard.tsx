@@ -9,7 +9,7 @@
  * + filter-summary chip strip when sheet-level filters are active.
  */
 import { useMemo } from 'react'
-import { sessionProfit, sessionDurationHours } from '@/types'
+import { sessionProfit, sessionDurationHours, deriveGameLabel } from '@/types'
 import type { Session } from '@/types'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { winRate, averageBuyIn } from '@/lib/analytics'
@@ -77,7 +77,7 @@ export function StatsCard({ sessions }: StatsCardProps) {
     if (filters.stakes) result.push(filters.stakes)
     if (filters.gameConfigId) {
       const g = gameConfigs.find(x => x.id === filters.gameConfigId)
-      if (g) result.push(`${g.gameType} ${g.stakes.slice(0, 2).map(s => `$${s}`).join('/')}`)
+      if (g) result.push(deriveGameLabel(g))
     }
     return result
   }, [filters, venues, gameConfigs])
