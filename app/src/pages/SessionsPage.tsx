@@ -13,14 +13,17 @@ import { StatsCard } from '@/components/StatsCard'
 import { ActiveSessionCard } from './sessions/ActiveSessionCard'
 import { ActiveTournamentCard } from './sessions/ActiveTournamentCard'
 import { SessionListItem } from './sessions/SessionListItem'
-import { NewSessionSheet } from './sessions/NewSessionSheet'
-import { NewPlayedSessionSheet } from './sessions/NewPlayedSessionSheet'
 import { EditSessionSheet } from './sessions/EditSessionSheet'
 
-export function SessionsPage() {
-  const [showActiveSheet, setShowActiveSheet] = useState(false)
-  const [showPlayedSheet, setShowPlayedSheet] = useState(false)
-  const [editSession,     setEditSession]     = useState<Session | null>(null)
+interface SessionsPageProps {
+  showActiveSheet: boolean
+  setShowActiveSheet: (v: boolean) => void
+  showPlayedSheet: boolean
+  setShowPlayedSheet: (v: boolean) => void
+}
+
+export function SessionsPage({ showActiveSheet: _showActiveSheet, setShowActiveSheet: _setShowActiveSheet, showPlayedSheet: _showPlayedSheet, setShowPlayedSheet: _setShowPlayedSheet }: SessionsPageProps) {
+  const [editSession, setEditSession] = useState<Session | null>(null)
 
   const { filters, hasActiveFilters } = useGlobalFilters()
   const openSession  = useOpenCashSession()
@@ -74,8 +77,8 @@ export function SessionsPage() {
         {openTournament && <ActiveTournamentCard session={openTournament} />}
         {filteredSessions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/10 p-12 text-center flex flex-col items-center justify-center gap-2">
-            <p className="text-sm font-semibold text-[#71717A]">No sessions found.</p>
-            <p className="text-[10px] text-[#52525B]">
+            <p className="text-sm font-semibold text-[#D4D4D8]">No sessions found.</p>
+            <p className="text-[10px] text-[#A1A1AA]">
               {hasActiveFilters ? 'Try adjusting the filters above.' : 'Log a session to get started.'}
             </p>
           </div>
@@ -94,9 +97,6 @@ export function SessionsPage() {
         )}
       </div>
 
-      {/* ── Sheets ───────────────────────────────────────────────────────── */}
-      {showActiveSheet && <NewSessionSheet onClose={() => setShowActiveSheet(false)} />}
-      {showPlayedSheet && <NewPlayedSessionSheet onClose={() => setShowPlayedSheet(false)} />}
       {editSession && (
         <EditSessionSheet
           session={editSession}

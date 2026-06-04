@@ -94,7 +94,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
         </h3>
         <button 
           onClick={onClose}
-          className="text-[#71717A] hover:text-white transition-colors"
+          className="text-[#D4D4D8] hover:text-white transition-colors"
         >
           <X size={16} />
         </button>
@@ -102,7 +102,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
 
       {/* Quick Date Preset Pills */}
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-bold text-[#71717A] uppercase tracking-wider">Date Range</label>
+        <label className="text-xs font-bold text-[#D4D4D8] uppercase tracking-wider">Date Range</label>
         <div className="flex gap-1.5 flex-wrap">
           {QUICK_PRESETS.map(({ id, label }) => (
             <button
@@ -112,7 +112,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
                 "px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
                 filters.datePreset === id
                   ? "bg-[#00A3FF] text-white"
-                  : "bg-[#1C1C24] text-[#71717A] hover:text-white border border-white/5"
+                  : "bg-[#1C1C24] text-[#D4D4D8] hover:text-white border border-white/5"
               )}
             >
               {label}
@@ -124,7 +124,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
               "px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
               filters.datePreset === 'custom'
                 ? "bg-[#00A3FF] text-white"
-                : "bg-[#1C1C24] text-[#71717A] hover:text-white border border-white/5"
+                : "bg-[#1C1C24] text-[#D4D4D8] hover:text-white border border-white/5"
             )}
           >
             Custom…
@@ -136,7 +136,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
       {filters.datePreset === 'custom' && (
         <div className="grid grid-cols-2 gap-2 animate-in fade-in duration-200">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Start Date</label>
+            <label className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">Start Date</label>
             <input
               type="date"
               value={filters.startDate}
@@ -145,7 +145,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">End Date</label>
+            <label className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">End Date</label>
             <input
               type="date"
               value={filters.endDate}
@@ -159,7 +159,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Location / Venue */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-[#71717A] uppercase tracking-wider">Location / Venue</label>
+          <label className="text-xs font-bold text-[#D4D4D8] uppercase tracking-wider">Location / Venue</label>
           <select
             value={filters.venueId}
             onChange={e => updateFilter('venueId', e.target.value)}
@@ -174,7 +174,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
 
         {/* Stakes */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-[#71717A] uppercase tracking-wider">Blinds / Stakes</label>
+          <label className="text-xs font-bold text-[#D4D4D8] uppercase tracking-wider">Blinds / Stakes</label>
           <select
             value={filters.stakes}
             onChange={e => updateFilter('stakes', e.target.value)}
@@ -189,7 +189,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
 
         {/* Game Configurations */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-[#71717A] uppercase tracking-wider">Game Profile</label>
+          <label className="text-xs font-bold text-[#D4D4D8] uppercase tracking-wider">Game Profile</label>
           <select
             value={filters.gameConfigId}
             onChange={e => updateFilter('gameConfigId', e.target.value)}
@@ -215,7 +215,7 @@ export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFi
               stakes: '',
             })
           }}
-          className="text-xs font-bold text-[#71717A] hover:text-white transition-colors py-2 px-3"
+          className="text-xs font-bold text-[#D4D4D8] hover:text-white transition-colors py-2 px-3"
         >
           Reset Filters
         </button>

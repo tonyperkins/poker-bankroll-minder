@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Archive } from 'lucide-react'
+import { Plus, Archive, ChevronRight } from 'lucide-react'
 import { useVenues, useVenueGroups, saveVenue, saveVenueGroup, archiveVenue, archiveVenueGroup } from '@/hooks/useVenues'
 import { useAuth } from '@/lib/auth'
 import { formatCurrency } from '@/lib/utils'
@@ -178,11 +178,12 @@ function VenueRow({ venue, onEdit, onArchiveRequest }: VenueRowProps) {
       >
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium truncate">{venue.name}</p>
-          {venue.currentHourlyRate && (
-            <p className="text-xs text-[var(--color-text-muted)]">{formatCurrency(venue.currentHourlyRate)}/hr</p>
-          )}
+          <p className="text-[10px] text-[var(--color-text-muted)] truncate">
+            {venue.currentHourlyRate ? `${formatCurrency(venue.currentHourlyRate)}/hr · ` : ''}
+            Tap to edit · Swipe to archive
+          </p>
         </div>
-        <span className="text-[10px] text-[var(--color-text-muted)] pr-1">Tap to edit · Swipe to archive</span>
+        <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
       </button>
     </SwipeToArchive>
   )
@@ -271,8 +272,11 @@ export function VenuesTab() {
             {venueGroups.map(g => (
               <SwipeToArchive key={g.id} onArchive={() => requestArchiveGroup(g)}>
                 <button onClick={() => setForm({ type: 'editGroup', group: g })} className="list-row w-full text-left">
-                  <span className="flex-1 text-sm font-medium">{g.name}</span>
-                  <span className="text-[10px] text-[var(--color-text-muted)] pr-1">Tap to edit · Swipe to archive</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{g.name}</p>
+                    <p className="text-[10px] text-[var(--color-text-muted)] truncate">Tap to edit · Swipe to archive</p>
+                  </div>
+                  <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
                 </button>
               </SwipeToArchive>
             ))}

@@ -133,7 +133,7 @@ export function SessionFilterBar() {
                 'rounded-lg py-1.5 text-center text-[15px] font-bold transition-all',
                 filters.format === id
                   ? 'bg-[#00A3FF] text-white shadow-md'
-                  : 'text-[#71717A] hover:text-[#A1A1AA]'
+                  : 'text-[#D4D4D8] hover:text-[#A1A1AA]'
               )}
             >
               {label}
@@ -148,7 +148,7 @@ export function SessionFilterBar() {
             'relative flex items-center justify-center w-11 h-11 rounded-xl transition-all shrink-0',
             badgeCount > 0
               ? 'text-[#00A3FF] bg-[#00A3FF]/10'
-              : 'text-[#71717A] bg-[#1C1C24] hover:text-[#A1A1AA]'
+              : 'text-[#D4D4D8] bg-[#1C1C24] hover:text-[#A1A1AA]'
           )}
           aria-label="Open filters"
         >
@@ -181,7 +181,7 @@ export function SessionFilterBar() {
             {/* Sheet header */}
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">Filters</h3>
-              <button onClick={() => setShowSheet(false)} className="text-[#71717A] hover:text-white">
+              <button onClick={() => setShowSheet(false)} className="text-[#D4D4D8] hover:text-white">
                 <X size={18} />
               </button>
             </div>
@@ -198,7 +198,7 @@ export function SessionFilterBar() {
                       'px-3 py-1.5 rounded-xl text-xs font-bold transition-all border',
                       temp.datePreset === id
                         ? 'bg-[#00A3FF] text-white border-transparent'
-                        : 'bg-[#1C1C24] text-[#71717A] border-white/5 hover:text-white'
+                        : 'bg-[#1C1C24] text-[#D4D4D8] border-white/5 hover:text-white'
                     )}
                   >
                     {label}
@@ -216,7 +216,7 @@ export function SessionFilterBar() {
                       'flex-1 py-1.5 rounded-xl text-xs font-bold transition-all border',
                       temp.datePreset === id
                         ? 'bg-[#00A3FF] text-white border-transparent'
-                        : 'bg-[#1C1C24] text-[#71717A] border-white/5 hover:text-white'
+                        : 'bg-[#1C1C24] text-[#D4D4D8] border-white/5 hover:text-white'
                     )}
                   >
                     {label}
@@ -288,7 +288,7 @@ export function SessionFilterBar() {
             <div className="flex items-center justify-between pt-1">
               <button
                 onClick={resetSheet}
-                className="text-xs font-bold text-[#71717A] hover:text-white transition-colors py-2"
+                className="text-xs font-bold text-[#D4D4D8] hover:text-white transition-colors py-2"
               >
                 Reset all
               </button>

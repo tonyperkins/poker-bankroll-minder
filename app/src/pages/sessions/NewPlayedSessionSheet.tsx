@@ -92,7 +92,7 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div className="relative flex flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-[var(--color-border)] bg-[var(--color-surface)] p-6 pb-10 max-h-[90dvh]">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">New Played {isCash ? 'Cash' : 'Tournament'}</h2>
+          <h2 className="text-lg font-bold">New Played {isCash ? 'Cash' : 'Tournament'} Session</h2>
           <button onClick={onClose} className="icon-btn"><X size={18} /></button>
         </div>
 
@@ -176,13 +176,14 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          {/* Stacked full-width so the native datetime-local value isn't clipped */}
+          <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-[var(--color-text-muted)]">Start Date & Time</label>
               <input
                 type="datetime-local" required
                 value={startedAt} onChange={e => setStartedAt(e.target.value)}
-                className="input"
+                className="input w-full"
               />
             </div>
 
@@ -191,7 +192,7 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
               <input
                 type="datetime-local" required
                 value={endedAt} onChange={e => setEndedAt(e.target.value)}
-                className="input"
+                className="input w-full"
               />
             </div>
           </div>
@@ -212,7 +213,7 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
             disabled={saving || !hasVenues || !hasGames}
             className="btn-primary mt-1"
           >
-            {saving ? 'Saving…' : 'Add Session Log'}
+            {saving ? 'Saving…' : 'Log Session'}
           </button>
         </form>
       </div>
