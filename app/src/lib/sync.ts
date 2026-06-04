@@ -461,11 +461,26 @@ async function pullEntity<T extends { id: string; updatedAt: string }>(
   e: EntitySync<T>,
   userId: string
 ): Promise<void> {
-  const { data, error } = await supabase.from(e.remote).select('*').eq('user_id', userId)
+  // Set an explicit high limit well above any realistic single-user dataset.
+  // PostgREST caps at 1000 rows by default; without this the reconciliation step
+  // below would delete every local row beyond that page as a false "orphan".
+  const PULL_LIMIT = 10_000
+  const { data, error } = await supabase
+    .from(e.remote)
+    .select('*')
+    .eq('user_id', userId)
+    .limit(PULL_LIMIT)
+
   if (error) {
     console.error(`[sync] pull ${e.remote} failed:`, error.message)
     return
   }
+
+  // Safety gate: if the response is exactly at the limit we may be seeing a
+  // truncated page.  Skip orphan-deletion in this case to avoid data loss.
+  // This is an extremely unlikely edge-case for a single-user dataset but
+  // protects against the worst outcome.
+  const responseIsTruncated = data && data.length === PULL_LIMIT
 
   const table = e.table()
   const remoteIds = new Set<string>()
@@ -477,7 +492,9 @@ async function pullEntity<T extends { id: string; updatedAt: string }>(
       remoteIds.add(remote.id)
       const local = await table.get(remote.id)
       // Compare as epoch-ms so format differences ("…Z" vs "…+00:00") don't matter.
-      if (!local || epochMs(remote.updatedAt) >= epochMs(local.updatedAt)) {
+      // Skip overwrite if local record is _dirty (unsent change) — keep the local version.
+      const localRecord = local as (T & { _dirty?: boolean }) | undefined
+      if (!local || (epochMs(remote.updatedAt) >= epochMs(local.updatedAt) && !localRecord?._dirty)) {
         await table.put(remote)
       }
     }
@@ -487,7 +504,12 @@ async function pullEntity<T extends { id: string; updatedAt: string }>(
   // This handles hard-deletes (e.g. "Wipe All" on another device).
   // Guard: never delete records with _dirty — those are unsent local changes
   // that haven't been pushed yet (e.g. created offline).
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // Guard: skip if the response was potentially truncated (data-loss protection).
+  if (responseIsTruncated) {
+    console.warn(`[sync] pull ${e.remote}: response hit the limit (${PULL_LIMIT} rows) — skipping orphan reconciliation to prevent data loss`)
+    return
+  }
+
   const allLocal = await table.toArray() as (T & { userId?: string; _dirty?: boolean })[]
   const orphans: string[] = []
   for (const local of allLocal) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Menu, ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp, Menu } from 'lucide-react'
 import { useCashSessions } from '@/hooks/useSessions'
 import { useTournamentSessions } from '@/hooks/useTournaments'
 import { useAllGameConfigs } from '@/hooks/useGameConfigs'
@@ -28,11 +28,10 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts'
-import { cn } from '@/lib/utils'
 
 export function AnalyticsPage() {
   const [chartExpanded, setChartExpanded] = useState(true)
-  const { filters, hasActiveFilters, hasAdvanced } = useGlobalFilters()
+  const { filters } = useGlobalFilters()
 
   const cashSessions   = useCashSessions()
   const tournSessions  = useTournamentSessions()
@@ -73,30 +72,20 @@ export function AnalyticsPage() {
   })()
   const xTicks = xTickIndices.map(i => chartData[i]?.ts).filter(Boolean)
 
-  const startDateStr = chartData.length > 0
-    ? chartData[0].rawDate.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit', year: 'numeric' })
-    : '—'
-  const endDateStr = chartData.length > 0
-    ? chartData[chartData.length - 1].rawDate.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit', year: 'numeric' })
-    : '—'
 
   // ── Stats ────────────────────────────────────────────────────────────────
 
   const configsById = new Map<string, GameConfig>(gameConfigs.map(c => [c.id, c as GameConfig]))
   const venuesById  = new Map<string, Venue>(venues.map(v => [v.id, v as Venue]))
 
-  const filteredTournaments = filteredSessions.filter(s => s.kind === 'tournament')
-  const roi = tournamentROI(filteredSessions)
-  const itm = tournamentITM(filteredSessions)
-
   const byVenue = profitByVenue(filteredSessions, venuesById)
   const byGame  = profitByGameFamily(filteredSessions, configsById)
   const byStake = profitByStake(filteredSessions, configsById)
 
-  const fmtPct = (frac: number | null) =>
-    frac === null ? '—' : `${(frac * 100).toFixed(0)}%`
-  const fmtSignedPct = (frac: number | null) =>
-    frac === null ? '—' : `${frac >= 0 ? '+' : ''}${(frac * 100).toFixed(0)}%`
+  // ROI / ITM computed but not yet rendered — deferred to tournament analytics panel (spec §7)
+  const _roi = tournamentROI(filteredSessions)
+  const _itm = tournamentITM(filteredSessions)
+  void _roi; void _itm
 
   return (
     <div className="flex flex-col">

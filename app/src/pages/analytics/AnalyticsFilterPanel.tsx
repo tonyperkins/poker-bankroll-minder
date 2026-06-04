@@ -4,7 +4,7 @@ import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { deriveGameLabel } from '@/types'
 import { cn } from '@/lib/utils'
 
-export type DateRangePreset = 'all' | '1d' | '7d' | '30d' | '90d' | 'ytd' | 'this_month' | 'last_month' | 'this_year' | 'last_year' | 'custom'
+export type DateRangePreset = 'all' | '1d' | '7d' | '30d' | '60d' | '90d' | 'ytd' | 'this_month' | 'last_month' | 'this_year' | 'last_year' | 'custom'
 
 export interface FilterState {
   datePreset: DateRangePreset

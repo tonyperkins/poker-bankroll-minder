@@ -6,6 +6,8 @@ import type { SessionExpense } from '@/types'
 import type {
   LocalVenue,
   LocalGameConfig,
+  LocalCashSession,
+  LocalTournamentSession,
 } from './db'
 
 function now() { return new Date().toISOString() }
