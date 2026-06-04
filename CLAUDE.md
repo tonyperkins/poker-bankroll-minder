@@ -98,3 +98,21 @@ Rendered identically on both Home and Sessions tabs:
 ### Card picker UX (ToolsPage)
 - Rank digits are `text-xl font-black`; suit symbol unchanged (`text-base`).
 - Picker flyout has no height cap — all 4 suit rows visible; horizontal scroll per row.
+
+### Backup system (`scripts/supabase-backup.mjs` + `.github/workflows/backup.yml`)
+- **Weekly GitHub Actions workflow** runs every Sunday 06:00 UTC (+ manual dispatch).
+- Fetches all Supabase tables via REST API (`session`, `venue`, `game_config`,
+  `venue_group`, `financial_transaction`) using the `SUPABASE_SERVICE_ROLE_KEY` secret.
+- Commits `backups/pbm-backup-YYYY-MM-DD.json` to the repo; keeps last 8 files.
+- **If the repo goes public or multi-user**: the backup target MUST move out of the repo
+  (private S3, separate private repo, etc.) — financial session data must not be committed
+  to a public repository.
+
+### Import / Export (`src/lib/csvUtility.ts`)
+- `exportSessionsCSV()` — native model CSV; covers cash + tournament; amounts in integer
+  cents; JSONB columns for `buyIns`, `entries`, `expenses`. Filename: `pbm-sessions-<ts>.csv`.
+- `exportSessionsJSON()` — lossless JSON dump with embedded venue/config objects.
+  Filename: `pbm-sessions-<ts>.json`. Version field `1` for future import parsing.
+- `importSessionsCSV()` — **legacy Poker Minder third-party format only**; intentionally
+  preserved for migrating historical data. Do not remove or alter this function.
+- UI lives in `src/pages/settings/BackupTab.tsx` — two side-by-side export buttons.
