@@ -150,25 +150,25 @@ export function BackupTab() {
           <button
             onClick={handleExport}
             disabled={exporting}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
           >
             <Download size={18} className="text-[#00A3FF]" />
-            {exporting ? 'Exporting…' : 'Export CSV'}
+            <span className="whitespace-nowrap">{exporting ? 'Exporting…' : 'Export CSV'}</span>
           </button>
           <button
             onClick={handleExportJSON}
             disabled={exportingJson}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
           >
             <Download size={18} className="text-[#4ADE80]" />
-            {exportingJson ? 'Exporting…' : 'Export JSON'}
+            <span className="whitespace-nowrap">{exportingJson ? 'Exporting…' : 'Export JSON'}</span>
           </button>
         </div>
 
         {/* Import Input */}
         <label className="flex items-center justify-center gap-2 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 cursor-pointer transition-colors hover:bg-[#3F3F46] active:scale-98">
-          <Upload size={18} className="text-[#4ADE80]" />
-          {importing ? 'Importing sessions...' : 'Import from CSV'}
+          <Upload size={18} className="text-[#4ADE80] shrink-0" />
+          <span className="whitespace-nowrap">{importing ? 'Importing sessions...' : 'Import from CSV'}</span>
           <input
             type="file"
             accept=".csv"

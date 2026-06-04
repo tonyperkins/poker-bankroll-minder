@@ -98,11 +98,11 @@ export function StatsCard({ sessions }: StatsCardProps) {
 
           <div className="flex items-baseline gap-3 text-right">
             <div className="text-right">
-              <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Sessions</p>
+              <p className="text-[9px] font-bold text-[#D4D4D8] uppercase tracking-wide">Sessions</p>
               <p className="text-xs font-extrabold text-white">{sessionCount}</p>
             </div>
             <div className="text-right">
-              <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Win Rate</p>
+              <p className="text-[9px] font-bold text-[#D4D4D8] uppercase tracking-wide">Win Rate</p>
               <p className="text-xs font-extrabold text-white">{fmtPct(wr)}</p>
             </div>
           </div>
@@ -111,7 +111,7 @@ export function StatsCard({ sessions }: StatsCardProps) {
         {/* Row 2: $/hr (left) · Avg Buy-in (center) · Time Played (right) */}
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">$/hr</p>
+            <p className="text-[9px] font-bold text-[#D4D4D8] uppercase tracking-wide">$/hr</p>
             <p className={cn(
               'text-xs font-extrabold mt-0.5',
               hourlyRate !== null && hourlyRate >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
@@ -122,13 +122,13 @@ export function StatsCard({ sessions }: StatsCardProps) {
             </p>
           </div>
           <div className="text-center">
-            <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Avg Buy-in</p>
+            <p className="text-[9px] font-bold text-[#D4D4D8] uppercase tracking-wide">Avg Buy-in</p>
             <p className="text-xs font-extrabold mt-0.5 text-white">
               {avgBuyIn !== null ? formatCurrency(avgBuyIn) : '—'}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[9px] font-bold text-[#71717A] uppercase tracking-wide">Time Played</p>
+            <p className="text-[9px] font-bold text-[#D4D4D8] uppercase tracking-wide">Time Played</p>
             <p className="text-xs font-extrabold mt-0.5 text-white">
               {totalHours > 0 ? formatDuration(totalHours) : '—'}
             </p>

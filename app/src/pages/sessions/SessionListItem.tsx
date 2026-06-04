@@ -40,7 +40,7 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
   return (
     <div
       className={cn(
-        "w-full rounded-xl bg-[#1E1E24]/60 pt-3 pb-0 px-3.5 pl-3 border border-[var(--color-border)]/40 transition-colors active:bg-[#1E1E24] flex flex-col gap-0 text-left overflow-hidden",
+        "w-full rounded-xl bg-[#13131A] pt-3 pb-0 px-3.5 pl-3 border border-white/5 transition-colors hover:bg-[#18181f] flex flex-col gap-0 text-left overflow-hidden",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
@@ -56,7 +56,7 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
           <p className="text-xs font-semibold text-[#8b92a9] truncate">
             {gameLabel ?? '—'}
           </p>
-          <p className="text-xs font-semibold text-[#71717A] truncate">
+          <p className="text-xs font-semibold text-[#D4D4D8] truncate">
             {formattedDate}{duration !== null ? ` · ${formatDuration(duration)}` : ''}
           </p>
         </div>
@@ -65,13 +65,13 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
           {session.endedAt && profit !== null ? (
             <>
               <span className={cn(
-                'text-lg font-extrabold tracking-tight leading-none',
+                'text-lg font-extrabold tracking-tight leading-none tabular-nums',
                 profit >= 0 ? 'text-[#4ADE80]' : 'text-[#F87171]'
               )}>
                 {profit >= 0 ? '+' : ''}{formatCurrency(profit)}
               </span>
               {hourlyRate !== null && (
-                <span className="text-xs text-[#8b92a9] font-semibold font-mono mt-0.5">
+                <span className="text-xs text-[#8b92a9] font-semibold tabular-nums mt-0.5">
                   {formatCurrency(hourlyRate)}/hr
                 </span>
               )}
@@ -86,12 +86,12 @@ export function SessionListItem({ session, venueName, gameLabel, onClick }: Sess
       {isEnded && (
         <div className="border-t border-white/5 flex items-center justify-between px-0.5 py-2">
           <div className="flex items-baseline gap-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">{inLabel}</span>
-            <span className="text-xs font-bold text-[#71717A]">{formatCurrency(totalBuyIn)}</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">{inLabel}</span>
+            <span className="text-xs font-bold text-[#D4D4D8]">{formatCurrency(totalBuyIn)}</span>
           </div>
           {resultAmount !== null && (
             <div className="flex items-baseline gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">{outLabel}</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">{outLabel}</span>
               <span className="text-xs font-bold text-[#8b92a9]">{formatCurrency(resultAmount)}</span>
             </div>
           )}

@@ -4,7 +4,6 @@ import { VenuesTab } from './settings/VenuesTab'
 import { GameConfigsTab } from './settings/GameConfigsTab'
 import { AccountTab } from './settings/AccountTab'
 import { BackupTab } from './settings/BackupTab'
-import { cn } from '@/lib/utils'
 
 type SettingsSection = 'venues' | 'games' | 'account' | 'backup'
 
@@ -51,7 +50,7 @@ export function SettingsPage({ initialSection, onClose }: SettingsPageProps) {
             {current ? current.label : 'Settings'}
           </h1>
           {current && (
-            <p className="text-[10px] font-semibold text-[#52525B] uppercase tracking-widest">
+            <p className="text-[10px] font-semibold text-[#A1A1AA] uppercase tracking-widest">
               {current.description}
             </p>
           )}
@@ -63,7 +62,7 @@ export function SettingsPage({ initialSection, onClose }: SettingsPageProps) {
         {!section ? (
           /* Section list */
           <div className="flex flex-col p-4 gap-2">
-            <p className="text-[10px] font-bold text-[#52525B] uppercase tracking-widest px-1 pt-2 pb-1">
+            <p className="text-[10px] font-bold text-[#A1A1AA] uppercase tracking-widest px-1 pt-2 pb-1">
               App Settings
             </p>
             <div className="rounded-2xl bg-[#13131A] border border-white/5 overflow-hidden divide-y divide-white/5">
@@ -75,7 +74,7 @@ export function SettingsPage({ initialSection, onClose }: SettingsPageProps) {
                 >
                   <div>
                     <p className="text-sm font-semibold text-white">{s.label}</p>
-                    <p className="text-[11px] text-[#52525B] mt-0.5">{s.description}</p>
+                    <p className="text-[11px] text-[#A1A1AA] mt-0.5">{s.description}</p>
                   </div>
                   <span className="text-[#3F3F46] text-lg leading-none ml-3">›</span>
                 </button>
