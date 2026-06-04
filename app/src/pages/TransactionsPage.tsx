@@ -1,13 +1,13 @@
 import { useTransactions, softDeleteTransaction } from '@/hooks/useTransactions'
 import { useVenues } from '@/hooks/useVenues'
 import { formatCurrency } from '@/lib/utils'
-import { Calendar, Trash2, ArrowLeft, Clock, CreditCard, Receipt } from 'lucide-react'
+import { Calendar, Trash2, Clock, CreditCard, Receipt } from 'lucide-react'
 
 interface TransactionsPageProps {
   onClose: () => void
 }
 
-export function TransactionsPage({ onClose }: TransactionsPageProps) {
+export function TransactionsPage({ onClose: _onClose }: TransactionsPageProps) {
   const transactions = useTransactions()
   const venues = useVenues()
 
@@ -42,16 +42,10 @@ export function TransactionsPage({ onClose }: TransactionsPageProps) {
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[var(--color-background)] animate-in slide-in-from-bottom duration-250">
+    <div className="flex flex-col bg-[var(--color-background)] min-h-full">
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/5 bg-[#0D0D14]">
-        <button
-          onClick={onClose}
-          className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-white transition-colors shrink-0"
-        >
-          <ArrowLeft size={18} />
-        </button>
+      <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/5 bg-[#0D0D14] sticky top-0 z-10">
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-bold text-white leading-tight tracking-tight">Club Fees Ledger</h1>
           <p className="text-[10px] font-semibold text-[#52525B] uppercase tracking-widest">
@@ -64,7 +58,7 @@ export function TransactionsPage({ onClose }: TransactionsPageProps) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-24">
+      <div className="flex-1 pb-6">
 
         {/* ── KPI strip ───────────────────────────────────────────────── */}
         <div className="px-4 pt-4 pb-2">

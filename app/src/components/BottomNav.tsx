@@ -1,7 +1,7 @@
-import { Home, Clock, Calculator, Settings, Plus, type LucideIcon } from 'lucide-react'
+import { Home, Clock, DollarSign, Calculator, Plus, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export type NavTab = 'home' | 'sessions' | 'tools' | 'settings'
+export type NavTab = 'home' | 'sessions' | 'fees' | 'tools'
 
 interface BottomNavProps {
   active: NavTab
@@ -10,13 +10,13 @@ interface BottomNavProps {
 }
 
 const leftTabs: { id: NavTab; label: string; icon: LucideIcon }[] = [
-  { id: 'home', label: 'Home', icon: Home },
+  { id: 'home',     label: 'Home',     icon: Home },
   { id: 'sessions', label: 'Sessions', icon: Clock },
 ]
 
 const rightTabs: { id: NavTab; label: string; icon: LucideIcon }[] = [
+  { id: 'fees',  label: 'Fees',  icon: DollarSign },
   { id: 'tools', label: 'Tools', icon: Calculator },
-  { id: 'settings', label: 'Settings', icon: Settings },
 ]
 
 export function BottomNav({ active, onChange, onFabClick }: BottomNavProps) {
