@@ -54,6 +54,12 @@ Venues, venue groups, game configs, cash + tournament sessions, buy-ins/rebuys/a
 bankroll curve + core charts, filters, financial transactions, notes, offline sync, JSON/CSV export.
 Deferred: variance analytics, tags, multi-currency UI, membership amortization, tournament metadata.
 
+## Deferred / abandoned
+
+- **Back-swipe-to-close modals**: attempted via `history.pushState` / `popstate`. The browser
+  history API cannot reliably clean up dummy entries without an async `history.back()` call that
+  races against the next modal mounting. Removed entirely — do not re-attempt this approach.
+
 ## Suggested build order
 
 1. TS types (spec §5) → Dexie schema + Supabase DDL/RLS (spec §6).
@@ -65,7 +71,9 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
 ## Shipped features (post-MVP — current state of the app)
 
 ### Navigation
-- **Bottom tab bar**: `Home` | `Sessions` | `[+ FAB]` | `Fees` | `Tools` — no Settings tab.
+- **Bottom tab bar**: `Home` | `Sessions` | `[+ FAB]` | `Fees` | `More` — no Settings tab.
+- **More page** (`src/pages/MorePage.tsx`): grouped menu list; each row opens a full-screen
+  `SubPage` slide-in (Analytics detail, Poker Tools, Venues, Game Configs, Import/Export, Account).
 - **Hamburger drawer** (slide from left): contains all Settings shortcuts (Venues, Game Configs,
   Account, Import/Export) each with icon + description + chevron, plus Theme toggle.
   Each shortcut deep-links directly into the relevant Settings sub-section.
@@ -77,11 +85,25 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
 - **Hamburger trigger**: still uses `onClickCapture` + `.icon-btn` class + SVG class
   string-sniff in `App.tsx` (H4 — deferred, works but brittle).
 
+### FAB speed-dial (`src/pages/sessions/AddSessionFAB.tsx`)
+- Opens 5 actions: New Active Session, New Played Session, Purchase Time, Purchase Membership, New Note.
+- Menu items arc to the **right** — icon buttons form a curved column; labels are absolutely
+  positioned to the left of each button (`right: calc(100% + 10px)`).
+- Arc offsets (bottom → top): `0px → 10px → 28px → 52px → 80px` translateX.
+- Icon column is centered on the FAB button in the nav bar; labels extend leftward and never clip.
+
 ### Global filter system
 - `FilterContext` (localStorage-persisted) drives both the **Home (Analytics)** and **Sessions** tabs.
 - `SessionFilterBar` is always visible; sheet-level filters (date range, venue, stakes, game type)
   show a clear × only when those specific options are set (format pill toggles are excluded).
 - `filterSessions()` is a pure util; pages never filter inline.
+
+### Home tab / Analytics (`src/pages/AnalyticsPage.tsx`)
+- **StatsCard** — summary row at top (P/L, session count, win rate, $/hr, avg buy-in, time played).
+- **Bankroll curve** — collapsible area chart (Recharts), respects active filters.
+- **Profit by Venue** — `ProfitBreakdownCard` using `profitByVenue()` from `src/lib/analytics.ts`.
+- **Profit by Stake** — `ProfitBreakdownCard` using `profitByStake()` from `src/lib/analytics.ts`.
+- Both breakdown cards only include finished sessions (`endedAt` set); venue/config maps are memoized.
 
 ### Shared StatsCard (`src/components/StatsCard.tsx`)
 Rendered identically on both Home and Sessions tabs:
@@ -98,10 +120,12 @@ Rendered identically on both Home and Sessions tabs:
 
 ### Club Fees Ledger (`src/pages/TransactionsPage.tsx`)
 - Lives on the **Fees** bottom tab — rendered inline as a normal page, not a modal overlay.
-- Sticky header with transaction count pill; no back button (bottom nav handles navigation).
-- **KPI card**: total spend + split breakdown (Memberships / Time Purchase) each with
+- No sticky count pill at top. Instead: **total count pill** (Receipt icon + number) lives inside
+  the KPI card header row next to "Total Fees Spent".
+- **KPI card**: total spend + count pill + split breakdown (Memberships / Time Purchase) each with
   colored icon (purple `CreditCard` / blue `Clock`).
 - **Transactions grouped by calendar month** with month-total subtotal in the divider.
+- **Month header** shows: label · per-month entry count · divider line · month total.
 - Each row: type icon, name, venue badge, date + formatted period range, amount, delete button.
 - `onClose` prop retained (typed `_onClose`) for API compatibility; unused in tab context.
 

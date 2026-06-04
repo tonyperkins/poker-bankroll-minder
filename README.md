@@ -12,7 +12,7 @@ Fast session entry is the product. Everything else — analytics, sync, tools �
 | Area | What's shipped |
 |---|---|
 | **Sessions** | Cash & tournament logging, rebuys/add-ons, buy-in tracking, live session card |
-| **Analytics** | P/L curve, $/hr, BB/hr, win rate, avg buy-in, time played — all derived client-side |
+| **Analytics** | P/L curve, $/hr, BB/hr, win rate, avg buy-in, time played, profit by venue & stake — all derived client-side |
 | **Filters** | Global filter system (date range, venue, stakes, game type) persisted across tabs |
 | **Expenses** | Per-session expenses with quick-tip CTAs ($1–$10), itemised delete |
 | **Poker Tools** | Odds calculator (exact enumeration for flop/turn/river, MC fallback for pre-flop), chip chop calculator |
