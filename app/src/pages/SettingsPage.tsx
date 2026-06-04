@@ -23,8 +23,17 @@ const sections: { id: SettingsSection; label: string; description: string }[] = 
 
 export function SettingsPage({ initialSection, onClose }: SettingsPageProps) {
   const [section, setSection] = useState<SettingsSection | null>(initialSection ?? null)
+  // True when the user arrived via a drawer shortcut (no list in their back stack)
+  const [deepLinked] = useState(!!initialSection)
 
   const current = sections.find(s => s.id === section)
+
+  function handleBack() {
+    if (!section) { onClose(); return }
+    // Deep-linked directly to a section: back closes the overlay entirely
+    // Browsed from the list: back returns to the list
+    if (deepLinked) { onClose() } else { setSection(null) }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[var(--color-background)] animate-in slide-in-from-right duration-250">
@@ -32,7 +41,7 @@ export function SettingsPage({ initialSection, onClose }: SettingsPageProps) {
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/5 bg-[#0D0D14] shrink-0">
         <button
-          onClick={section ? () => setSection(null) : onClose}
+          onClick={handleBack}
           className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-white transition-colors shrink-0"
         >
           <ArrowLeft size={18} />
