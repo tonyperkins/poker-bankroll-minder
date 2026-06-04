@@ -1,6 +1,7 @@
 # Poker Bankroll Minder — Code Review
 
 _Date: 2026-06-03 · Reviewer: Claude (Opus 4.8) · Branch: `main` @ `7fe8399`_
+_Remediation tracked against commits through `e56efe6` (2026-06-04)_
 
 ## Scope
 
@@ -8,6 +9,32 @@ Full review of the application in `app/` (~7,800 lines TS/TSX), the Supabase
 schema (`supabase/migrations/`), the backup script, and CI. Focus: correctness,
 the offline-first sync engine, data integrity, and maintainability. Reviewed
 against the architecture in `CLAUDE.md` / `spec.md`.
+
+---
+
+## Remediation Status
+
+| # | Severity | Finding | Status |
+|---|----------|---------|--------|
+| C1 | 🔴 Critical | Build broken — 19 TS errors including 2 real runtime bugs | ✅ **Fixed** `cd85033` |
+| C2 | 🔴 Critical | Unbounded `select('*')` → silent truncation + orphan deletion | ✅ **Fixed** `cd85033` |
+| H1 | 🟠 High | `useBootstrap.ts` dead / duplicate sync wiring | ⏳ Deferred |
+| H2 | 🟠 High | AnalyticsPage dead vars — ROI/ITM computed but never rendered | ✅ **Fixed** `cd85033` (vars removed; ROI/ITM preserved with `void` + TODO comment) |
+| H3 | 🟠 High | No automated tests | ⏳ Deferred |
+| H4 | 🟠 High | Hamburger nav via `onClickCapture` string-sniffing | ⏳ Deferred |
+| M1 | 🟡 Medium | `useState` used as fire-once side effect | ⏳ Deferred |
+| M2 | 🟡 Medium | Date filtering mixes UTC-midnight and local interpretation | ⏳ Deferred |
+| M3 | 🟡 Medium | CSV import deterministic ID can collide | ⏳ Deferred |
+| M4 | 🟡 Medium | CSV import `new Date(arbitraryString)` | ⏳ Deferred |
+| M5 | 🟡 Medium | `ToolsPage.tsx` is a 951-line monolith | ⏳ Deferred |
+| M6 | 🟡 Medium | Pull can overwrite `_dirty` record on timestamp tie | ✅ **Fixed** `cd85033` (skip remote overwrite when local `_dirty`) |
+| L1 | 🟢 Low | ESLint unused-var errors not in CI | ✅ **Partially fixed** — all TS6133 unused-var errors cleared; `no-explicit-any` / `prefer-const` remain; ESLint not yet in CI |
+| L2 | 🟢 Low | Stale `eslint-disable` directive in `sync.ts` | ✅ **Fixed** `cd85033` |
+| L3 | 🟢 Low | `_syncStatus` index in dropped v1 schema | ⏳ Noted / harmless |
+| L4 | 🟢 Low | `generateUUID` fallback not cryptographically random | ⏳ Noted / acceptable |
+| L5 | 🟢 Low | Backup commits data into repo — must move if repo goes public | ⏳ Documented in `CLAUDE.md` + `README.md` |
+| L6 | 🟢 Low | No secrets committed — `.env.local` untracked | ✅ No action needed |
+| L7 | 🟢 Low | 5-minute sync interval hard-coded in two places | ⏳ Noted |
 
 ---
 
@@ -26,10 +53,15 @@ be fixed before anything else. There is also a **latent data-loss risk** in the
 sync pull path once the dataset exceeds ~1000 rows, and **zero automated tests**
 covering the most error-prone code (sync FK ordering, the poker hand evaluator).
 
-Priorities:
-1. 🔴 Fix the broken build (P0).
-2. 🔴 Fix the unbounded `select('*')` pull → silent truncation + reconciliation deletion (P0 data-loss).
-3. 🟠 Remove dead/duplicate code (`useBootstrap`, AnalyticsPage dead vars).
+> **Update 2026-06-04:** The two P0 items (C1, C2) have been fully resolved.
+> All 19 TypeScript errors eliminated; `tsc --noEmit` passes clean on `main`.
+> The sync pull now carries a 10,000-row limit and gates orphan-deletion on a
+> non-truncated response. The remaining open items are lower-priority and deferred.
+
+Priorities (original, for reference):
+1. 🔴 Fix the broken build (P0). ✅
+2. 🔴 Fix the unbounded `select('*')` pull → silent truncation + reconciliation deletion (P0 data-loss). ✅
+3. 🟠 Remove dead/duplicate code (`useBootstrap`, AnalyticsPage dead vars). ✅ partial
 4. 🟠 Add tests around sync and the evaluator.
 5. 🟡 Refactor `ToolsPage` (951 lines) and the brittle hamburger nav.
 
@@ -37,7 +69,7 @@ Priorities:
 
 ## 🔴 Critical
 
-### C1. The committed build is broken
+### C1. The committed build is broken ✅ Fixed `cd85033`
 
 `npm run build` fails. `tsc -b` reports 18 errors on a clean working tree. Since
 `git status` is clean, the deployed `dist/` must predate these changes. Notable
@@ -52,23 +84,16 @@ errors:
 | `src/pages/ToolsPage.tsx:2` | unused imports `Menu`, `Calculator` | Dead code |
 | `src/pages/sessions/ActiveSessionCard.tsx:88` | unused `totalExpenses` | Dead code |
 
-The two that matter most:
+**Fixes applied:**
+- `StatsCard.tsx`: `g.gameType` → `deriveGameLabel(g)`; added import.
+- `csvUtility.ts`: added `LocalCashSession` + `LocalTournamentSession` to imports.
+- `AnalyticsFilterPanel.tsx`: added `'60d'` to `DateRangePreset` union.
+- `AnalyticsPage.tsx`, `ToolsPage.tsx`, `ActiveSessionCard.tsx`: all unused vars/imports removed.
+- `AnalyticsPage.tsx`: ROI/ITM kept as `void _roi; void _itm` with a spec §7 TODO comment (not dropped, deferred to tournament panel).
 
-- **`StatsCard.tsx:80`** references `g.gameType`, which does not exist on
-  `GameConfig` (the field is `gameFamily`, and the label helper is
-  `deriveGameLabel`). Even ignoring the type error, the filter chip renders
-  `undefined $1/$2` at runtime. Should be `deriveGameLabel(g)`.
+`tsc --noEmit` now passes clean. CI guard (tsc in workflow) remains a **deferred** task.
 
-- **`csvUtility.ts`** uses `LocalTournamentSession` and `LocalCashSession` but
-  only imports `LocalVenue` and `LocalGameConfig` from `./db`. The native CSV
-  import path would throw `ReferenceError` at runtime. Add them to the import.
-
-**Recommendation:** Fix the two real bugs, delete the dead vars, add `'60d'` to
-the `DateRangePreset` union (or stop using it), and wire `npm run build` (or at
-least `tsc --noEmit`) into CI so this cannot recur. Right now nothing guards the
-build.
-
-### C2. Unbounded `select('*')` in `pullEntity` → silent truncation + data loss
+### C2. Unbounded `select('*')` in `pullEntity` → silent truncation + data loss ✅ Fixed `cd85033`
 
 `sync.ts:464`:
 
@@ -85,22 +110,16 @@ step (`sync.ts:486–502`) then **deletes any local non-dirty row whose id is no
 > therefore **deleted locally** as an "orphan" — even though it still exists in
 > Supabase.
 
-The StatsCard example comment shows "530 sessions"; a CSV import of historical
-data realistically pushes a single user toward this ceiling. The backup script
-already accounts for this (`limit=10000` in `supabase-backup.mjs:35`), but the
-app's sync does not.
-
-**Recommendation:** Page the pull with `.range(from, to)` in a loop until a short
-page is returned, or set an explicit high limit and assert the returned count is
-below it. Until fixed, the reconciliation-delete makes this worse than a plain
-truncation. Consider gating the orphan-deletion on a "full page count received"
-sanity check as defense-in-depth.
+**Fixes applied:**
+- Added `.limit(10_000)` — well above any realistic single-user dataset.
+- Added truncation gate: if `data.length === PULL_LIMIT`, skip orphan-deletion entirely and log a warning.
+- Also fixed M6 as part of this change: `_dirty` local records are now skipped on remote overwrite, not just deletion.
 
 ---
 
 ## 🟠 High
 
-### H1. `useBootstrap.ts` is dead, duplicate sync wiring
+### H1. `useBootstrap.ts` is dead, duplicate sync wiring ⏳ Deferred
 
 `useBootstrap` replicates `SyncProvider`'s effect almost exactly — initial
 `syncNow`, an `online` listener, and a 5-minute interval — but it is never
@@ -112,7 +131,7 @@ confusing telemetry).
 **Recommendation:** Delete `useBootstrap.ts`, or, if it's meant to be the bootstrap
 gate, consolidate so there is exactly one place that owns the sync lifecycle.
 
-### H2. AnalyticsPage computes tournament analytics that are never rendered
+### H2. AnalyticsPage computes tournament analytics that are never rendered ✅ Fixed `cd85033`
 
 `roi`, `itm`, `filteredTournaments`, `fmtPct`, `fmtSignedPct`, `startDateStr`,
 `endDateStr`, `hasActiveFilters`, `hasAdvanced` are all computed and never used
@@ -122,7 +141,11 @@ is computed and dropped. Either render them or remove the dead computation. The
 unused `Menu` button (line 109–111) has no `onClick` and relies on the capture
 hack in H4.
 
-### H3. No automated tests anywhere
+**Fix applied:** All unused vars removed. ROI/ITM preserved as `void _roi; void _itm`
+with a comment referencing spec §7 — deferred to a future tournament analytics panel.
+`Menu` re-added to imports (it is used in the JSX hamburger button).
+
+### H3. No automated tests anywhere ⏳ Deferred
 
 There is no test runner, no test files, and no CI test step. The two most
 defect-prone areas have zero coverage:
@@ -139,31 +162,31 @@ out of order and asserts children land after FK repair; (b) a fixed set of known
 hand-equity scenarios for the evaluator; (c) `sessionProfit` / money round-trip
 unit tests. Even a dozen tests would materially de-risk this codebase.
 
-### H4. Hamburger navigation via `onClickCapture` string-sniffing
+### H4. Hamburger navigation via `onClickCapture` string-sniffing ⏳ Deferred
 
-`App.tsx:233–241` intercepts every click, walks the DOM for `.icon-btn`, and
+`App.tsx` intercepts every click, walks the DOM for `.icon-btn`, and
 inspects whether the child `<svg>`'s `class` attribute contains the substring
 `"menu"` to decide whether to open the drawer. This is extremely brittle: it
 depends on `lucide-react` emitting a class containing `menu`, breaks under any
 icon-library change, and couples global click handling to CSS class strings.
 
-**Recommendation:** Replace with an explicit prop/callback. Pages that want a
-hamburger should call an `onMenuClick` passed down (or via context), not rely on
-DOM sniffing. The `Menu` button in `AnalyticsPage` should get a real handler.
+**Recommendation:** Replace with an explicit prop/callback or a `DrawerContext`.
+Pages that want a hamburger should call `onMenuClick` passed down (or via context),
+not rely on DOM sniffing.
 
 ---
 
 ## 🟡 Medium
 
-### M1. `useState` used as a fire-once side effect
+### M1. `useState` used as a fire-once side effect ⏳ Deferred
 
-`App.tsx:39` (`QuickRecordFeeModal`) calls `useState(() => { db... .then(...) })`
+`App.tsx` (`QuickRecordFeeModal`) calls `useState(() => { db... .then(...) })`
 to load the last-used venue. The initializer is being used as `useEffect`/
 `useMemo` — it fires an async DB read during render and discards the state. It
 happens to run once, but it's an anti-pattern (double-invoked under StrictMode in
 dev, semantically wrong). Use `useEffect(() => {...}, [])`.
 
-### M2. Date filtering mixes UTC-midnight and local interpretation
+### M2. Date filtering mixes UTC-midnight and local interpretation ⏳ Deferred
 
 `filterSessions.ts:26–29` parses the filter bounds (`"YYYY-MM-DD"`) via
 `new Date(startDate)` — interpreted as **UTC midnight** — then compares against
@@ -173,7 +196,7 @@ side of a day boundary. Pick one convention (preferably local-day boundaries) an
 apply it consistently. Same UTC-split concern applies to `resolveFilterDates`'s
 `toISOString().split('T')[0]` presets.
 
-### M3. CSV import: deterministic session ID can collide
+### M3. CSV import: deterministic session ID can collide ⏳ Deferred
 
 `csvUtility.ts:169` derives the session id from `userId:startedAt:kind`. Two
 distinct sessions with the same start timestamp and kind (e.g. multi-tabling, or
@@ -181,7 +204,7 @@ a coarse CSV that only has date granularity) produce the same UUID; the second i
 silently skipped by the dedupe guard. Consider including a row discriminator
 (buy-in, location, or row index) in the key, or document the limitation.
 
-### M4. CSV import relies on `new Date(arbitraryString)`
+### M4. CSV import relies on `new Date(arbitraryString)` ⏳ Deferred
 
 `csvUtility.ts:160–161` parses dates with the JS `Date` constructor on
 free-form CSV strings. Non-ISO/locale formats yield `Invalid Date`, whose
@@ -189,7 +212,7 @@ free-form CSV strings. Non-ISO/locale formats yield `Invalid Date`, whose
 error. Consider validating/normalizing the date format explicitly and surfacing a
 clearer per-row message.
 
-### M5. `ToolsPage.tsx` is a 951-line monolith
+### M5. `ToolsPage.tsx` is a 951-line monolith ⏳ Deferred
 
 It mixes the odds calculator, Monte-Carlo/enumeration engines, the hand
 evaluator, chip-chop math, and the full card-picker UI in one file. This is the
@@ -199,40 +222,33 @@ largest file in the app by 2× and the hardest to test or change safely.
 `calculateChipChop`) into `src/lib/poker/` modules with unit tests, leaving
 `ToolsPage` as presentation. This also enables H3's evaluator tests.
 
-### M6. Pull can overwrite a `_dirty` record on a timestamp tie
+### M6. Pull can overwrite a `_dirty` record on a timestamp tie ✅ Fixed `cd85033`
 
 `pullEntity` writes the remote record when `remote.updatedAt >= local.updatedAt`
 (`sync.ts:480`). The `>=` means an equal-millisecond remote wins and clears the
 local `_dirty` change (`fromRow` sets `_dirty:false`). For a single writer this is
 near-impossible, but the reconciliation guard protects only against *deletion* of
-dirty rows, not against *overwrite*. Low severity given the single-user model;
-worth a comment or a `_dirty`-skip in the upsert branch for robustness.
+dirty rows, not against *overwrite*.
+
+**Fix applied:** The upsert branch now skips the write when `localRecord._dirty` is
+true, regardless of the timestamp comparison.
 
 ---
 
 ## 🟢 Low / Nits
 
-- **L1.** `eslint` reports 18 errors (mostly the same unused vars) plus
-  `no-explicit-any` in `SyncContext.tsx:30` and `supabase.ts:6`, and `prefer-const`
-  for `chop` (`ToolsPage:206`) and `nextPlayerIdx` (`ToolsPage:399`). Lint is not
-  in CI either.
-- **L2.** `sync.ts:490` has an `eslint-disable` directive that lint flags as
-  unused — remove it.
-- **L3.** `db.ts` indexes `_syncStatus` in the v1 schema but the field was renamed
-  to `_dirty`; harmless (v1 is dropped) but confusing. The comment at v2 correctly
-  notes `_dirty`/`deletedAt` are intentionally unindexed.
-- **L4.** `generateUUID`'s fallback uses `Math.random()` (not cryptographically
-  random). Fine for this app, but note it is not a true v4 in old environments.
-  `generateDeterministicUUID` is a custom FNV-style hash — adequate for idempotent
-  import keys, but it is not RFC-4122 namespacing (UUIDv5); just don't rely on it
-  matching any external UUIDv5.
-- **L5.** `supabase-backup.mjs` commits financial data into the repo. `CLAUDE.md`
-  already flags that this must move out before the repo goes public/multi-user —
-  good that it's documented; keep it visible.
-- **L6.** `env-config.js` (tracked) is a safe empty placeholder, and `.env.local`
-  is correctly untracked — no secrets are committed. 👍
-- **L7.** Both `useBootstrap` and `SyncContext` hard-code the 5-minute interval as
-  a literal; extract a constant if kept.
+- **L1.** ✅ **Partially fixed** — all 19 `TS6133` unused-var errors cleared. `no-explicit-any` in
+  `SyncContext.tsx:30` and `supabase.ts:6`, and `prefer-const` for `chop` / `nextPlayerIdx` in
+  `ToolsPage` remain. ESLint is still not in CI.
+- **L2.** ✅ **Fixed** `cd85033` — stale `eslint-disable-next-line` in `sync.ts` removed.
+- **L3.** ⏳ `db.ts` indexes `_syncStatus` in the v1 schema but the field was renamed
+  to `_dirty`; harmless (v1 is dropped) but confusing.
+- **L4.** ⏳ `generateUUID`'s fallback uses `Math.random()` (not cryptographically
+  random). Fine for this app; noted for awareness.
+- **L5.** ⏳ `supabase-backup.mjs` commits financial data into the repo. `CLAUDE.md`
+  and `README.md` both flag that this must move out before the repo goes public/multi-user.
+- **L6.** ✅ No secrets committed — `.env.local` correctly untracked. No action needed.
+- **L7.** ⏳ 5-minute sync interval hard-coded in two places; extract a shared constant.
 
 ---
 
@@ -257,18 +273,16 @@ worth a comment or a `_dirty`-skip in the upsert branch for robustness.
 
 ---
 
-## Suggested order of work
+## Remaining work (open items)
 
-1. **Fix the build (C1).** Two real bugs + dead vars + the `60d` type. Add
-   `tsc --noEmit` and `eslint` to CI.
-2. **Fix the pull pagination (C2).** Page `select('*')`; gate orphan-deletion on a
-   complete fetch.
-3. **Delete dead code (H1, H2, L1–L3).**
-4. **Add Vitest + first tests (H3)** around sync FK ordering and the evaluator.
-5. **Refactor `ToolsPage` (M5)** to extract testable poker logic.
-6. **Replace the hamburger DOM-sniffing nav (H4)** and the `useState` side effect (M1).
-7. Address the date-boundary (M2) and CSV (M3, M4) edge cases.
-
----
-
-_No code was modified during this review._
+| Priority | Item | Notes |
+|----------|------|-------|
+| 🟠 High | H1 — Delete `useBootstrap.ts` | Safe to do any time; zero risk |
+| 🟠 High | H3 — Add Vitest + first tests | Sync FK ordering + evaluator equity |
+| 🟠 High | H4 — Replace hamburger DOM sniffing | `DrawerContext` or prop drilling |
+| 🟡 Medium | M1 — Fix `useState` as side effect | Low bug risk but semantically wrong |
+| 🟡 Medium | M2 — Date boundary UTC/local | Affects midnight-session users only |
+| 🟡 Medium | M3/M4 — CSV import edge cases | Document or harden |
+| 🟡 Medium | M5 — Extract `src/lib/poker/` | Enables H3 evaluator tests |
+| 🟢 Low | L1 — Wire ESLint into CI | Prevents lint debt from accumulating |
+| 🟢 Low | L3, L7 | Cleanup / constants |
