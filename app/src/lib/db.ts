@@ -65,3 +65,8 @@ class BankrollDb extends Dexie {
 }
 
 export const db = new BankrollDb()
+
+// Expose db on window for E2E testing (dev builds only — stripped from prod)
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  (window as any).db = db
+}

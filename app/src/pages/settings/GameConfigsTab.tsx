@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Archive } from 'lucide-react'
+import { Plus, Archive, ChevronRight } from 'lucide-react'
 import { useGameConfigs, saveGameConfig, archiveGameConfig } from '@/hooks/useGameConfigs'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
@@ -224,8 +224,11 @@ export function GameConfigsTab() {
                 onClick={() => { setShowForm(false); setEditing(c) }}
                 className="list-row w-full text-left"
               >
-                <span className="flex-1 text-sm font-medium">{deriveGameLabel(c)}</span>
-                <span className="text-[10px] text-[var(--color-text-muted)] pr-1">Tap to edit · Swipe to archive</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{deriveGameLabel(c)}</p>
+                  <p className="text-[10px] text-[var(--color-text-muted)] truncate">Tap to edit · Swipe to archive</p>
+                </div>
+                <ChevronRight size={16} className="shrink-0 text-[var(--color-text-muted)]" />
               </button>
             </SwipeToArchive>
           ))}

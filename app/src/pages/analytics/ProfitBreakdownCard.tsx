@@ -13,10 +13,10 @@ export function ProfitBreakdownCard({ title, groups, emptyLabel = 'No data yet' 
 
   return (
     <div className="rounded-2xl bg-[#13131A] p-5 border border-white/5 shadow-md flex flex-col gap-4">
-      <h2 className="text-xs font-extrabold uppercase tracking-widest text-[#71717A]">{title}</h2>
+      <h2 className="text-xs font-extrabold uppercase tracking-widest text-[#D4D4D8]">{title}</h2>
 
       {groups.length === 0 ? (
-        <p className="text-sm text-[#71717A]">{emptyLabel}</p>
+        <p className="text-sm text-[#D4D4D8]">{emptyLabel}</p>
       ) : (
         <div className="flex flex-col gap-3">
           {groups.map((g) => {
@@ -37,7 +37,7 @@ export function ProfitBreakdownCard({ title, groups, emptyLabel = 'No data yet' 
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>
-                  <span className="text-[10px] font-semibold text-[#52525B] w-14 text-right">
+                  <span className="text-[10px] font-semibold text-[#A1A1AA] w-14 text-right">
                     {g.sessions} {g.sessions === 1 ? 'session' : 'sessions'}
                   </span>
                 </div>
