@@ -18,6 +18,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    // Test mode: bypass auth for E2E screenshot testing (check URL param).
+    // Gated to dev builds so this branch is tree-shaken out of production.
+    const urlParams = new URLSearchParams(window.location.search);
+    if (import.meta.env.DEV && urlParams.get('test') === 'true') {
+      setSession({
+        user: {
+          id: 'test-user-id',
+          email: 'test@example.com',
+          aud: 'authenticated',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        } as any,
+        access_token: 'test-token',
+        refresh_token: 'test-refresh',
+        expires_in: 3600,
+        token_type: 'bearer',
+      } as any)
+      setLoading(false)
+      return
+    }
+
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
       setLoading(false)

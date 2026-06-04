@@ -54,12 +54,31 @@ export function AnalyticsPage() {
     const d = new Date(s.startedAt)
     return {
       ts:       d.getTime(),
-      date:     d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+      // Full date for the tooltip header (always unambiguous)
+      date:     d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       rawDate:  d,
       earnings: currentCumulative,
       profit,
     }
   })
+
+  // X-axis ticks: show month + day for normal ranges; fall back to month + year
+  // only when the data spans more than one calendar year (avoids every tick
+  // collapsing to an identical "Jan 24" label for same-month data).
+  const spansMultipleYears =
+    chartData.length > 1 &&
+    new Date(chartData[0].ts).getFullYear() !==
+      new Date(chartData[chartData.length - 1].ts).getFullYear()
+
+  const formatAxisDate = (ts: number) => {
+    const d = new Date(ts)
+    return d.toLocaleDateString(
+      'en-US',
+      spansMultipleYears
+        ? { month: 'short', year: '2-digit' }
+        : { month: 'short', day: 'numeric' }
+    )
+  }
 
   const xTickIndices = (() => {
     const n = chartData.length
@@ -120,10 +139,10 @@ export function AnalyticsPage() {
           <div className="flex justify-end">
             <button
               onClick={() => setChartExpanded(v => !v)}
-              className="flex items-center gap-1 text-[#71717A] hover:text-[#A1A1AA] transition-colors px-1.5 py-0.5 rounded-lg hover:bg-white/5"
+              className="flex items-center gap-1 text-[#D4D4D8] hover:text-white transition-colors px-2 py-1 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10"
               aria-label={chartExpanded ? 'Collapse chart' : 'Expand chart'}
             >
-              <span className="text-[10px] font-bold">{chartExpanded ? 'collapse' : 'expand'}</span>
+              <span className="text-[10px] font-bold uppercase tracking-wide">{chartExpanded ? 'Collapse' : 'Expand'}</span>
               {chartExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
           </div>
@@ -135,7 +154,7 @@ export function AnalyticsPage() {
           >
             {chartData.length === 0 ? (
               <div className="h-full w-full flex items-center justify-center border border-dashed border-white/10 rounded-xl">
-                <p className="text-sm text-[#71717A]">Add some sessions to see your bankroll graph</p>
+                <p className="text-sm text-[#D4D4D8]">Add some sessions to see your bankroll graph</p>
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
@@ -152,10 +171,7 @@ export function AnalyticsPage() {
                     type="number"
                     domain={['dataMin', 'dataMax']}
                     ticks={xTicks}
-                    tickFormatter={(ts: number) => {
-                      const d = new Date(ts)
-                      return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
-                    }}
+                    tickFormatter={formatAxisDate}
                     tickLine={false} axisLine={false} height={15}
                     tick={{ fill: '#71717A', fontSize: 10, fontWeight: 600 }}
                   />
@@ -166,8 +182,12 @@ export function AnalyticsPage() {
                       const d = val / 100
                       if (d === 0) return '0'
                       const neg = d < 0, abs = Math.abs(d)
-                      if (abs >= 1000) return `${neg ? '-' : ''}$${(abs / 1000).toFixed(1)}k`
-                      return `${neg ? '-' : ''}$${abs.toFixed(0)}`
+                      const sign = neg ? '-' : ''
+                      if (abs >= 1000) return `${sign}$${(abs / 1000).toFixed(1)}k`
+                      // For sub-$10 ranges show cents so two nearby ticks don't both
+                      // round to the same whole dollar (e.g. $0.50 and $1.40 → "$1"/"$1").
+                      if (abs < 10 && !Number.isInteger(abs)) return `${sign}$${abs.toFixed(2)}`
+                      return `${sign}$${abs.toFixed(0)}`
                     }}
                   />
                   <Tooltip

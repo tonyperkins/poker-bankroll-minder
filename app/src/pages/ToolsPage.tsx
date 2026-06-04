@@ -583,7 +583,7 @@ export function ToolsPage() {
                 "flex-1 text-center py-2.5 text-xs font-bold border-b-2 transition-all uppercase tracking-wider",
                 activeTab === tabId
                   ? "border-[#22C55E] text-white"
-                  : "border-transparent text-[#71717A] hover:text-white"
+                  : "border-transparent text-[#D4D4D8] hover:text-white"
               )}
             >
               {labels[tabId]}
@@ -621,7 +621,7 @@ export function ToolsPage() {
 
           {/* Player Hands list */}
           <div className="flex flex-col gap-3">
-            <h2 className="text-xs font-bold text-[#71717A] uppercase tracking-wider">Player hands</h2>
+            <h2 className="text-xs font-bold text-[#D4D4D8] uppercase tracking-wider">Player hands</h2>
 
             {playerHands.map((hand, pIdx) => {
               const results = simulationResults?.[pIdx];
@@ -650,13 +650,13 @@ export function ToolsPage() {
 
                   <div className="flex-1 flex justify-end gap-6 text-right pr-6">
                     <div className="flex flex-col">
-                      <span className="text-[9px] font-bold text-[#71717A] uppercase tracking-wider">Win</span>
+                      <span className="text-[9px] font-bold text-[#D4D4D8] uppercase tracking-wider">Win</span>
                       <span className="text-sm font-extrabold text-[#4ADE80]">
                         {isComplete && results ? `${results.winPct.toFixed(2)}%` : '—'}
                       </span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[9px] font-bold text-[#71717A] uppercase tracking-wider">Tie</span>
+                      <span className="text-[9px] font-bold text-[#D4D4D8] uppercase tracking-wider">Tie</span>
                       <span className="text-sm font-extrabold text-blue-400">
                         {isComplete && results ? `${results.tiePct.toFixed(2)}%` : '—'}
                       </span>
@@ -701,7 +701,7 @@ export function ToolsPage() {
         <div className="flex flex-col gap-4">
           <div className="rounded-2xl bg-[#13131A] p-4 border border-white/5 shadow-xl flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold text-[#71717A] uppercase tracking-wider flex items-center gap-1">
+              <h2 className="text-xs font-bold text-[#D4D4D8] uppercase tracking-wider flex items-center gap-1">
                 <Coins size={14} className="text-[#00A3FF]" /> Prize Payouts (comma separated)
               </h2>
             </div>
@@ -716,7 +716,7 @@ export function ToolsPage() {
 
           <div className="rounded-2xl bg-[#13131A] p-4 border border-white/5 shadow-xl flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold text-[#71717A] uppercase tracking-wider flex items-center gap-1">
+              <h2 className="text-xs font-bold text-[#D4D4D8] uppercase tracking-wider flex items-center gap-1">
                 <Award size={14} className="text-yellow-500" /> Player Stacks
               </h2>
               <button
@@ -772,7 +772,7 @@ export function ToolsPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="border-b border-white/5 text-[#71717A]">
+                    <tr className="border-b border-white/5 text-[#D4D4D8]">
                       <th className="py-2 font-bold uppercase">Player</th>
                       <th className="py-2 text-right font-bold uppercase">ICM Payout</th>
                       <th className="py-2 text-right font-bold uppercase">Chip Chop</th>
@@ -799,7 +799,7 @@ export function ToolsPage() {
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 bg-[#13131A] p-4 rounded-2xl border border-white/5 shadow-xl">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Your Stack</label>
+              <label className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">Your Stack</label>
               <input
                 type="number"
                 value={mStack}
@@ -809,7 +809,7 @@ export function ToolsPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Table Players</label>
+              <label className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">Table Players</label>
               <input
                 type="number"
                 value={mPlayers}
@@ -819,7 +819,7 @@ export function ToolsPage() {
             </div>
 
             <div className="flex flex-col gap-1 mt-1">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Small Blind</label>
+              <label className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">Small Blind</label>
               <input
                 type="number"
                 value={mSmallBlind}
@@ -829,7 +829,7 @@ export function ToolsPage() {
             </div>
 
             <div className="flex flex-col gap-1 mt-1">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Big Blind</label>
+              <label className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">Big Blind</label>
               <input
                 type="number"
                 value={mBigBlind}
@@ -839,7 +839,7 @@ export function ToolsPage() {
             </div>
 
             <div className="flex flex-col col-span-2 gap-1 mt-1">
-              <label className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Ante per player</label>
+              <label className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">Ante per player</label>
               <input
                 type="number"
                 value={mAnte}
@@ -854,11 +854,11 @@ export function ToolsPage() {
             <div className="rounded-2xl bg-[#13131A] border border-white/5 p-5 shadow-xl flex flex-col gap-4">
               <div className="flex justify-between items-center border-b border-white/5 pb-3">
                 <div>
-                  <p className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">Cost per orbit</p>
+                  <p className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">Cost per orbit</p>
                   <p className="text-xl font-black text-white">{orbitCost.toLocaleString()}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider">M-Ratio</p>
+                  <p className="text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider">M-Ratio</p>
                   <p className="text-2xl font-black text-[#22C55E]">{mRatio.toFixed(1)}</p>
                 </div>
               </div>
