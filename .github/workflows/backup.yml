@@ -10,6 +10,9 @@ on:
 permissions:
   contents: write   # needed to commit the backup file back to the repo
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true   # opt into Node.js 24 runner
+
 jobs:
   backup:
     name: Backup Supabase → backups/
@@ -19,14 +22,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          # Use the default GITHUB_TOKEN — it has write access to this repo
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          # No npm install needed — script uses only Node built-ins + fetch (native in Node 18+)
+          node-version: '24'
 
       - name: Run backup script
         env:
@@ -39,7 +40,6 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add backups/
-          # Only commit if there's actually something new (idempotent on same-day re-runs)
           if git diff --staged --quiet; then
             echo "No changes to commit — backup already up to date."
           else
