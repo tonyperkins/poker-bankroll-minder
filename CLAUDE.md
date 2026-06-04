@@ -71,8 +71,9 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
   Each shortcut deep-links directly into the relevant Settings sub-section.
 - **Settings page** (`src/pages/SettingsPage.tsx`): full-screen slide-from-right overlay;
   accepts `onClose` + optional `initialSection` prop. Without `initialSection` it shows a
-  grouped list of sections; with it, opens that sub-section directly. Back button pops to
-  the section list; second back closes entirely.
+  grouped list of sections; with it, opens that sub-section directly. Back button behaviour:
+  if opened via drawer shortcut (`initialSection` set) → back closes the overlay entirely;
+  if opened from the list (user tapped a row) → back returns to the list.
 - **Hamburger trigger**: still uses `onClickCapture` + `.icon-btn` class + SVG class
   string-sniff in `App.tsx` (H4 — deferred, works but brittle).
 
