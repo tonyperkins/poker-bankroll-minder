@@ -33,6 +33,8 @@ interface ActiveSessionCardProps {
 export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
   const elapsed = useLiveTimer(session.startedAt)
   const totalBuyIns = session.buyIns.reduce((s, b) => s + b.amount, 0)
+  const tips = session.expenses.filter(e => e.type === 'tips')
+  const tipTotal = tips.reduce((s, e) => s + e.amount, 0)
 
   const [showBuyIn, setShowBuyIn] = useState(false)
   const [showExpense, setShowExpense] = useState(false)
@@ -114,25 +116,20 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
         </div>
       )}
 
-      {/* Expenses — per-item list with delete */}
+      {/* Expenses — compact inline pills */}
       {session.expenses.length > 0 && (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {session.expenses.map((exp, i) => (
-            <div key={exp.id ?? i} className="flex items-center justify-between rounded-lg bg-[var(--color-surface-raised)] px-3 py-1.5">
-              <span className="text-xs text-[var(--color-text-muted)] capitalize">
-                {exp.type.replace('_', ' ')}
-              </span>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-white">{formatCurrency(exp.amount)}</span>
-                <button
-                  type="button"
-                  onClick={() => removeExpense(session.id, exp.id)}
-                  className="text-[var(--color-text-muted)] hover:text-[var(--color-red)] transition-colors text-xs leading-none"
-                  aria-label="Delete expense"
-                >
-                  ✕
-                </button>
-              </div>
+            <div key={exp.id ?? i} className="flex items-center gap-1.5 rounded-full bg-[var(--color-surface-raised)] border border-white/8 pl-3.5 pr-2 py-1.5">
+              <span className="text-xs font-semibold text-white">{formatCurrency(exp.amount)}</span>
+              <button
+                type="button"
+                onClick={() => removeExpense(session.id, exp.id)}
+                className="flex items-center justify-center w-4 h-4 rounded-full text-[var(--color-text-muted)] hover:text-[var(--color-red)] transition-colors text-[11px] leading-none"
+                aria-label="Delete expense"
+              >
+                ✕
+              </button>
             </div>
           ))}
         </div>
@@ -205,7 +202,7 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
         <div className="flex flex-col gap-2">
 
           {/* Quick tip pills */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1 flex-wrap">
               {[1, 2, 3, 4, 5, 10].map(d => (
                 <button
@@ -219,6 +216,11 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
                 </button>
               ))}
             </div>
+            {tipTotal > 0 && (
+              <span className="text-xs font-semibold text-[var(--color-text-muted)] shrink-0 tabular-nums">
+                {tips.length}× · {formatCurrency(tipTotal)}
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-2">

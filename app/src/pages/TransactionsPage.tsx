@@ -214,7 +214,8 @@ interface TransactionsPageProps {
   onClose: () => void
 }
 
-export function TransactionsPage({ onClose: _onClose }: TransactionsPageProps) {
+export function TransactionsPage({ onClose }: TransactionsPageProps) {
+  void onClose // retained for tab/overlay API compatibility; unused in tab context
   const transactions = useTransactions()
   const venues = useVenues()
   const [editingTx, setEditingTx] = useState<LocalFinancialTransaction | null>(null)
@@ -351,7 +352,7 @@ export function TransactionsPage({ onClose: _onClose }: TransactionsPageProps) {
                         {/* Info */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-bold text-white leading-tight whitespace-nowrap">
+                            <span className="text-base font-bold text-white leading-tight whitespace-nowrap">
                               {isMembership ? 'Membership' : 'Time Purchase'}
                             </span>
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md
@@ -360,22 +361,22 @@ export function TransactionsPage({ onClose: _onClose }: TransactionsPageProps) {
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                            <Calendar size={10} className="text-[#A1A1AA] shrink-0" />
-                            <span className="text-[11px] text-[#D4D4D8]">{day}</span>
+                            <Calendar size={11} className="text-[#A1A1AA] shrink-0" />
+                            <span className="text-xs text-[#D4D4D8]">{day}</span>
                             {periodLabel && (
                               <>
-                                <span className="text-[#3F3F46] text-[10px]">·</span>
-                                <span className="text-[11px] text-[#A1A1AA]">{periodLabel}</span>
+                                <span className="text-[#3F3F46] text-xs">·</span>
+                                <span className="text-xs text-[#A1A1AA]">{periodLabel}</span>
                               </>
                             )}
                           </div>
                           {tx.notes && (
-                            <p className="text-[11px] text-[#A1A1AA] italic mt-0.5 truncate">{tx.notes}</p>
+                            <p className="text-xs text-[#A1A1AA] italic mt-0.5 truncate">{tx.notes}</p>
                           )}
                         </div>
 
                         {/* Amount */}
-                        <span className="text-sm font-extrabold text-[#F87171] tabular-nums shrink-0">
+                        <span className="text-lg font-extrabold text-[#F87171] tabular-nums shrink-0">
                           −{formatCurrency(amountVal)}
                         </span>
                       </button>

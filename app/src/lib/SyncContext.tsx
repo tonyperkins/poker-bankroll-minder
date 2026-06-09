@@ -27,7 +27,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const tables = [db.sessions, db.venues, db.venueGroups, db.gameConfigs, db.financialTransactions]
     let total = 0
     for (const t of tables) {
-      total += await (t as any).filter((r: any) => !!r._dirty).count()
+      total += await t.filter((r: { _dirty?: boolean }) => !!r._dirty).count()
     }
     setDirtyCount(total)
   }
@@ -64,11 +64,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const onOnline = () => runSync(userId)
     window.addEventListener('online', onOnline)
 
+    // Sync when tab becomes visible (handles cross-device updates while tab was in background)
+    const onVisible = () => { if (document.visibilityState === 'visible') runSync(userId) }
+    document.addEventListener('visibilitychange', onVisible)
+
     // Periodic sync every 5 minutes
     intervalRef.current = setInterval(() => { runSync(userId) }, 5 * 60 * 1000)
 
     return () => {
       window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', onVisible)
       if (intervalRef.current) clearInterval(intervalRef.current)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -22,19 +22,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Gated to dev builds so this branch is tree-shaken out of production.
     const urlParams = new URLSearchParams(window.location.search);
     if (import.meta.env.DEV && urlParams.get('test') === 'true') {
-      setSession({
+      const now = new Date().toISOString()
+      const testSession: Session = {
         user: {
           id: 'test-user-id',
           email: 'test@example.com',
           aud: 'authenticated',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        } as any,
+          role: 'authenticated',
+          app_metadata: {},
+          user_metadata: {},
+          created_at: now,
+        },
         access_token: 'test-token',
         refresh_token: 'test-refresh',
         expires_in: 3600,
         token_type: 'bearer',
-      } as any)
+      }
+      setSession(testSession)
       setLoading(false)
       return
     }

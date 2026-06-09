@@ -8,6 +8,20 @@ import type { BuyIn, CashSession, SessionExpense, TournamentEntry, TournamentEnt
 function generateId() { return generateUUID() }
 function now() { return new Date().toISOString() }
 
+/** Thrown when starting a session while another is still open (v1: one at a time). */
+export class OpenSessionError extends Error {
+  constructor() {
+    super('An active session is already in progress. Close it before starting a new one.')
+    this.name = 'OpenSessionError'
+  }
+}
+
+async function assertNoOpenSession(userId: string): Promise<void> {
+  const all = await db.sessions.where('userId').equals(userId).toArray()
+  const open = all.find((s) => !s.deletedAt && !s.endedAt)
+  if (open) throw new OpenSessionError()
+}
+
 // ---------------------------------------------------------------------------
 // Reads (live queries over Dexie). All exclude soft-deleted rows.
 // ---------------------------------------------------------------------------
@@ -44,6 +58,19 @@ export function useOpenCashSession(): LocalCashSession | undefined {
   )
 }
 
+/** Any in-progress session (cash or tournament). v1 allows only one at a time. */
+export function useOpenSession(): LocalSession | undefined {
+  const { user } = useAuth()
+  return useLiveQuery(
+    async () => {
+      if (!user) return undefined
+      const all = await db.sessions.where('userId').equals(user.id).toArray()
+      return byUser(all, user.id).find((s) => !s.endedAt)
+    },
+    [user?.id]
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Writes — Dexie is the source of truth. Every mutation bumps `updatedAt`,
 // marks `_dirty`, and schedules a background push. Never awaits the network.
@@ -74,6 +101,7 @@ export async function startCashSession(
   gameConfigId: string,
   initialBuyIn: number
 ): Promise<string> {
+  await assertNoOpenSession(userId)
   const ts = now()
   const id = generateId()
   const session: LocalCashSession = {
@@ -202,6 +230,7 @@ export async function startTournamentSession(
   initialEntry: number,
   tournamentName?: string
 ): Promise<string> {
+  await assertNoOpenSession(userId)
   const ts = now()
   const id = generateId()
   const session: LocalTournamentSession = {

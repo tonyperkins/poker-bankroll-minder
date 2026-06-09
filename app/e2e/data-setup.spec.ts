@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('Data Setup for Screenshots', () => {
   test('Populate test data via IndexedDB', async ({ page }) => {
@@ -8,7 +8,7 @@ test.describe('Data Setup for Screenshots', () => {
 
     // Add test data directly to IndexedDB
     await page.evaluate(async () => {
-      const db = (window as any).db;
+      const db = window.db;
       if (!db) return;
 
       const userId = 'test-user-id';

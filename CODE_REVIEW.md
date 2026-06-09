@@ -1,7 +1,8 @@
 # Poker Bankroll Minder — Code Review
 
-_Date: 2026-06-03 · Reviewer: Claude (Opus 4.8) · Branch: `main` @ `7fe8399`_
-_Remediation tracked against commits through `e56efe6` (2026-06-04)_
+_Original review: 2026-06-03 · Reviewer: Claude (Opus 4.8) · Branch: `main` @ `7fe8399`_
+_Follow-up review: 2026-06-05 · Reviewer: Claude (Composer)_
+_Remediation tracked through 2026-06-05_
 
 ## Scope
 
@@ -18,27 +19,35 @@ against the architecture in `CLAUDE.md` / `spec.md`.
 |---|----------|---------|--------|
 | C1 | 🔴 Critical | Build broken — 19 TS errors including 2 real runtime bugs | ✅ **Fixed** `cd85033` |
 | C2 | 🔴 Critical | Unbounded `select('*')` → silent truncation + orphan deletion | ✅ **Fixed** `cd85033` |
-| H1 | 🟠 High | `useBootstrap.ts` dead / duplicate sync wiring | ⏳ Deferred |
-| H2 | 🟠 High | AnalyticsPage dead vars — ROI/ITM computed but never rendered | ✅ **Fixed** `cd85033` (vars removed; ROI/ITM preserved with `void` + TODO comment) |
-| H3 | 🟠 High | No automated tests | ⏳ Deferred |
-| H4 | 🟠 High | Hamburger nav via `onClickCapture` string-sniffing | ⏳ Deferred |
-| M1 | 🟡 Medium | `useState` used as fire-once side effect | ⏳ Deferred |
+| H1 | 🟠 High | `useBootstrap.ts` dead / duplicate sync wiring | ✅ **Fixed** 2026-06-05 — file deleted |
+| H2 | 🟠 High | AnalyticsPage dead vars — ROI/ITM computed but never rendered | ✅ **Fixed** `cd85033` |
+| H3 | 🟠 High | No automated tests | ⏳ **Partial** — Playwright screenshot E2E exists; no Vitest unit tests for sync/evaluator |
+| H4 | 🟠 High | Hamburger nav via `onClickCapture` string-sniffing | ✅ **Resolved** — removed; settings/tools moved to **More** tab |
+| H5 | 🟠 High | Multiple open sessions allowed → invisible orphan sessions | ✅ **Fixed** 2026-06-05 — v1 locked to one; multi-session deferred |
+| H6 | 🟠 High | No CI for build/lint | ✅ **Fixed** 2026-06-05 — `.github/workflows/ci.yml` |
+| M1 | 🟡 Medium | `useState` used as fire-once side effect (`QuickRecordFeeModal`) | ⏳ Deferred |
 | M2 | 🟡 Medium | Date filtering mixes UTC-midnight and local interpretation | ⏳ Deferred |
 | M3 | 🟡 Medium | CSV import deterministic ID can collide | ⏳ Deferred |
 | M4 | 🟡 Medium | CSV import `new Date(arbitraryString)` | ⏳ Deferred |
-| M5 | 🟡 Medium | `ToolsPage.tsx` is a 951-line monolith | ⏳ Deferred |
-| M6 | 🟡 Medium | Pull can overwrite `_dirty` record on timestamp tie | ✅ **Fixed** `cd85033` (skip remote overwrite when local `_dirty`) |
-| L1 | 🟢 Low | ESLint unused-var errors not in CI | ✅ **Partially fixed** — all TS6133 unused-var errors cleared; `no-explicit-any` / `prefer-const` remain; ESLint not yet in CI |
+| M5 | 🟡 Medium | `ToolsPage.tsx` is a ~957-line monolith | ⏳ Deferred |
+| M6 | 🟡 Medium | Pull can overwrite `_dirty` record on timestamp tie | ✅ **Fixed** `cd85033` |
+| M7 | 🟡 Medium | `scheduleSync()` push-only — cross-device pull lags up to 5 min | ⏳ Noted / acceptable for single-user |
+| M8 | 🟡 Medium | Tournament ROI/ITM not rendered on Analytics | ⏳ Deferred (spec §7) |
+| M9 | 🟡 Medium | Production JS bundle ~1 MB — no code-splitting | ⏳ Deferred |
+| L1 | 🟢 Low | ESLint errors not in CI | ✅ **Fixed** 2026-06-05 — lint in CI; all errors cleared |
 | L2 | 🟢 Low | Stale `eslint-disable` directive in `sync.ts` | ✅ **Fixed** `cd85033` |
 | L3 | 🟢 Low | `_syncStatus` index in dropped v1 schema | ⏳ Noted / harmless |
 | L4 | 🟢 Low | `generateUUID` fallback not cryptographically random | ⏳ Noted / acceptable |
 | L5 | 🟢 Low | Backup commits data into repo — must move if repo goes public | ⏳ Documented in `CLAUDE.md` + `README.md` |
 | L6 | 🟢 Low | No secrets committed — `.env.local` untracked | ✅ No action needed |
-| L7 | 🟢 Low | 5-minute sync interval hard-coded in two places | ⏳ Noted |
+| L7 | 🟢 Low | 5-minute sync interval hard-coded | ✅ **Fixed** 2026-06-05 — only in `SyncContext` now (`useBootstrap` removed) |
 
 ---
 
-## Summary
+## Summary (current state — 2026-06-05)
+
+**Grade: B+** — production-quality for single-user personal use; needs test coverage
+and a few hardening items before broader release.
 
 The architecture is sound and faithfully implements the spec: Dexie as the
 read/write source of truth, Supabase as a replica, client-generated UUIDs,
@@ -46,133 +55,126 @@ idempotent upserts, last-write-wins by `updatedAt`, soft deletes, JSONB-embedded
 session collections, and integer-cent money. The sync engine's FK-ordering logic
 is genuinely thoughtful. Money handling and the analytics guards are clean.
 
-**However, the project does not currently build.** `npm run build` (`tsc -b &&
-vite build`) fails with 18 TypeScript errors on committed `main`, including two
-that are real runtime bugs (not just lint). This is the headline issue and should
-be fixed before anything else. There is also a **latent data-loss risk** in the
-sync pull path once the dataset exceeds ~1000 rows, and **zero automated tests**
-covering the most error-prone code (sync FK ordering, the poker hand evaluator).
+`npm run build` and `npm run lint` both pass on a clean tree. CI now runs both
+on every push/PR to `main`.
 
-> **Update 2026-06-04:** The two P0 items (C1, C2) have been fully resolved.
-> All 19 TypeScript errors eliminated; `tsc --noEmit` passes clean on `main`.
-> The sync pull now carries a 10,000-row limit and gates orphan-deletion on a
-> non-truncated response. The remaining open items are lower-priority and deferred.
-
-Priorities (original, for reference):
-1. 🔴 Fix the broken build (P0). ✅
-2. 🔴 Fix the unbounded `select('*')` pull → silent truncation + reconciliation deletion (P0 data-loss). ✅
-3. 🟠 Remove dead/duplicate code (`useBootstrap`, AnalyticsPage dead vars). ✅ partial
-4. 🟠 Add tests around sync and the evaluator.
-5. 🟡 Refactor `ToolsPage` (951 lines) and the brittle hamburger nav.
+**Remaining headline gaps:** Vitest unit tests for sync FK ordering and the poker
+evaluator; date-filter timezone consistency; `ToolsPage` extraction; tournament
+analytics (ROI/ITM) on the Home tab.
 
 ---
 
-## 🔴 Critical
+## Follow-up review (2026-06-05)
+
+Second pass across the full `app/` codebase, `supabase/migrations/`, backup
+script, and workflows. Confirms prior critical fixes (C1, C2, M6) remain in
+place and identifies new/updated items below.
+
+### What improved since the original review
+
+- **Build is healthy** — `tsc -b && vite build` succeeds.
+- **Navigation refactor** — brittle hamburger DOM sniffing (H4) is gone; explicit
+  **More** tab navigation replaced it.
+- **Playwright E2E** — screenshot + data-setup specs exist under `app/e2e/`
+  (dev-only `?test=true` auth bypass). Not a substitute for unit tests but
+  better than zero automation.
+- **Pull truncation guard** — `PULL_LIMIT = 10_000` + skip orphan-deletion when
+  response is truncated (C2 fix holds).
+
+### Fixes applied in this session (2026-06-05)
+
+1. **CI workflow** (H6, L1) — `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`,
+   and `npm run build` on push/PR to `main`. Placeholder Supabase env vars satisfy
+   the Vite client at build time.
+2. **Deleted `useBootstrap.ts`** (H1, L7) — duplicate sync lifecycle removed;
+   `SyncContext.tsx` is the sole owner.
+3. **Single open session guard** (H5) — `assertNoOpenSession()` in
+   `startCashSession` / `startTournamentSession`; `useOpenSession()` hook;
+   `NewSessionSheet` shows a banner and disables Start when a live session exists.
+   Multi-session play is a known future requirement; v1 intentionally locks to one.
+4. **Lint cleanup** — cleared all ESLint errors (`no-explicit-any`, unused vars);
+   added `src/types/window.d.ts` for `window.__ENV__` and `window.db` typing.
+
+### Open recommendations (priority order)
+
+| Priority | Item | Notes |
+|----------|------|-------|
+| 🟠 High | H3 — Add Vitest + first unit tests | Sync FK ordering, `sessionProfit`, 3–5 equity scenarios |
+| 🟡 Medium | M1 — Fix `useState` side effect in `QuickRecordFeeModal` | Use `useEffect` |
+| 🟡 Medium | M2 — Date boundary UTC/local | Affects midnight-session users |
+| 🟡 Medium | M3/M4 — CSV import edge cases | Document or harden |
+| 🟡 Medium | M5 — Extract `src/lib/poker/` from `ToolsPage` | Enables evaluator tests |
+| 🟡 Medium | M8 — Surface tournament ROI/ITM | Spec §7 |
+| 🟡 Medium | M9 — Code-split `ToolsPage` / Recharts | ~1 MB JS chunk |
+| 🟢 Low | L3 | Harmless v1 schema comment cleanup |
+
+### Multi-session note (product)
+
+Concurrent live sessions (multi-tabling) are a valid use case for a public
+release. v1 locks to **one** open session (any kind) because the UI only surfaces
+a single live card via `useOpenSession()` / `.find()`. A future release should:
+remove `assertNoOpenSession`, show multiple active cards, and revisit analytics
+exclusion of in-progress sessions.
+
+---
+
+## 🔴 Critical (original — resolved)
 
 ### C1. The committed build is broken ✅ Fixed `cd85033`
 
-`npm run build` fails. `tsc -b` reports 18 errors on a clean working tree. Since
-`git status` is clean, the deployed `dist/` must predate these changes. Notable
-errors:
+`npm run build` previously failed with 18 TypeScript errors including real
+runtime bugs (`StatsCard` `gameType`, missing `csvUtility` imports). All cleared;
+build passes.
 
-| File | Error | Nature |
-|------|-------|--------|
-| `src/components/StatsCard.tsx:80` | `Property 'gameType' does not exist on type 'LocalGameConfig'` | **Real runtime bug** |
-| `src/lib/csvUtility.ts:180,198` | `Cannot find name 'LocalTournamentSession' / 'LocalCashSession'` | **Missing imports — would crash export/import** |
-| `src/components/SessionFilterBar.tsx:44,52` & `src/lib/FilterContext.tsx:40` | `'60d'` not assignable to `DateRangePreset` | Type/contract mismatch |
-| `src/pages/AnalyticsPage.tsx` (×10) | unused vars (`cn`, `roi`, `itm`, `fmtPct`, …) | Dead code |
-| `src/pages/ToolsPage.tsx:2` | unused imports `Menu`, `Calculator` | Dead code |
-| `src/pages/sessions/ActiveSessionCard.tsx:88` | unused `totalExpenses` | Dead code |
+### C2. Unbounded `select('*')` in `pullEntity` ✅ Fixed `cd85033`
 
-**Fixes applied:**
-- `StatsCard.tsx`: `g.gameType` → `deriveGameLabel(g)`; added import.
-- `csvUtility.ts`: added `LocalCashSession` + `LocalTournamentSession` to imports.
-- `AnalyticsFilterPanel.tsx`: added `'60d'` to `DateRangePreset` union.
-- `AnalyticsPage.tsx`, `ToolsPage.tsx`, `ActiveSessionCard.tsx`: all unused vars/imports removed.
-- `AnalyticsPage.tsx`: ROI/ITM kept as `void _roi; void _itm` with a spec §7 TODO comment (not dropped, deferred to tournament panel).
-
-`tsc --noEmit` now passes clean. CI guard (tsc in workflow) remains a **deferred** task.
-
-### C2. Unbounded `select('*')` in `pullEntity` → silent truncation + data loss ✅ Fixed `cd85033`
-
-`sync.ts:464`:
-
-```ts
-const { data } = await supabase.from(e.remote).select('*').eq('user_id', userId)
-```
-
-PostgREST/Supabase caps responses at **1000 rows by default**. The reconciliation
-step (`sync.ts:486–502`) then **deletes any local non-dirty row whose id is not in
-`remoteIds`**. The two combine into a real hazard:
-
-> Once a table exceeds 1000 rows, the pull returns only the first page. Every
-> local row beyond that page is absent from `remoteIds`, is not `_dirty`, and is
-> therefore **deleted locally** as an "orphan" — even though it still exists in
-> Supabase.
-
-**Fixes applied:**
-- Added `.limit(10_000)` — well above any realistic single-user dataset.
-- Added truncation gate: if `data.length === PULL_LIMIT`, skip orphan-deletion entirely and log a warning.
-- Also fixed M6 as part of this change: `_dirty` local records are now skipped on remote overwrite, not just deletion.
+PostgREST 1000-row default cap + orphan reconciliation could delete local rows
+that still existed remotely. Fixed with `.limit(10_000)` and truncation gate.
 
 ---
 
 ## 🟠 High
 
-### H1. `useBootstrap.ts` is dead, duplicate sync wiring ⏳ Deferred
+### H1. `useBootstrap.ts` dead, duplicate sync wiring ✅ Fixed 2026-06-05
 
-`useBootstrap` replicates `SyncProvider`'s effect almost exactly — initial
-`syncNow`, an `online` listener, and a 5-minute interval — but it is never
-imported anywhere (`grep` finds only its own definition). The live wiring is in
-`SyncContext.tsx`. If someone wires `useBootstrap` back in, the app would run two
-overlapping sync schedulers (the mutex would mask it, but with redundant work and
-confusing telemetry).
+File deleted. `SyncProvider` in `SyncContext.tsx` owns the sync lifecycle.
 
-**Recommendation:** Delete `useBootstrap.ts`, or, if it's meant to be the bootstrap
-gate, consolidate so there is exactly one place that owns the sync lifecycle.
+### H2. AnalyticsPage tournament analytics never rendered ✅ Fixed `cd85033`
 
-### H2. AnalyticsPage computes tournament analytics that are never rendered ✅ Fixed `cd85033`
+Dead computed vars removed. ROI/ITM deferred to a future tournament panel.
 
-`roi`, `itm`, `filteredTournaments`, `fmtPct`, `fmtSignedPct`, `startDateStr`,
-`endDateStr`, `hasActiveFilters`, `hasAdvanced` are all computed and never used
-(this is what trips `tsc`). The page shows the bankroll chart and three
-profit-breakdown cards, but ROI/ITM — a headline tournament metric per spec §7 —
-is computed and dropped. Either render them or remove the dead computation. The
-unused `Menu` button (line 109–111) has no `onClick` and relies on the capture
-hack in H4.
+### H3. Insufficient automated test coverage ⏳ Partial
 
-**Fix applied:** All unused vars removed. ROI/ITM preserved as `void _roi; void _itm`
-with a comment referencing spec §7 — deferred to a future tournament analytics panel.
-`Menu` re-added to imports (it is used in the JSX hamburger button).
+Playwright screenshot E2E tests exist (`app/e2e/screenshots.spec.ts`,
+`data-setup.spec.ts`) but **no Vitest unit tests** cover:
 
-### H3. No automated tests anywhere ⏳ Deferred
+- Sync FK ordering (`pushEntity`, `ensureParentsDirty`, reconciliation)
+- Poker hand evaluator / odds calculator accuracy claims
+- `sessionProfit` / money round-trip
 
-There is no test runner, no test files, and no CI test step. The two most
-defect-prone areas have zero coverage:
+**Recommendation:** Add Vitest. Start with sync FK ordering, known equity
+scenarios, and `parseCents` / `sessionProfit` guards.
 
-- **Sync FK ordering** (`pushEntity`, `ensureParentsDirty`, `reMarkParentsDirty`,
-  `repairOrphanedFKs`, reconciliation deletion) — subtle, stateful, and exactly
-  the kind of code that breaks silently.
-- **The poker hand evaluator / odds calculator** (`ToolsPage.tsx`) — `CLAUDE.md`
-  makes specific accuracy claims ("matches PokerNews/888 exactly for flop+"),
-  but nothing verifies them or guards against regressions.
+### H4. Hamburger navigation via DOM sniffing ✅ Resolved
 
-**Recommendation:** Add Vitest. Start with: (a) a sync test that imports parents
-out of order and asserts children land after FK repair; (b) a fixed set of known
-hand-equity scenarios for the evaluator; (c) `sessionProfit` / money round-trip
-unit tests. Even a dozen tests would materially de-risk this codebase.
+The `onClickCapture` + lucide class-string hack in `App.tsx` no longer exists.
+Settings, tools, and account live under the **More** bottom-tab with explicit
+`MenuRow` navigation (`MorePage.tsx`).
 
-### H4. Hamburger navigation via `onClickCapture` string-sniffing ⏳ Deferred
+### H5. Multiple open sessions → invisible orphans ✅ Fixed 2026-06-05
 
-`App.tsx` intercepts every click, walks the DOM for `.icon-btn`, and
-inspects whether the child `<svg>`'s `class` attribute contains the substring
-`"menu"` to decide whether to open the drawer. This is extremely brittle: it
-depends on `lucide-react` emitting a class containing `menu`, breaks under any
-icon-library change, and couples global click handling to CSS class strings.
+Previously `startCashSession` / `startTournamentSession` had no guard;
+`useOpenCashSession` used `.find()` so extra open sessions were orphaned in the
+UI.
 
-**Recommendation:** Replace with an explicit prop/callback or a `DrawerContext`.
-Pages that want a hamburger should call `onMenuClick` passed down (or via context),
-not rely on DOM sniffing.
+**Fix applied:**
+- `assertNoOpenSession(userId)` throws `OpenSessionError` before any start write
+- `useOpenSession()` live-query hook for UI
+- `NewSessionSheet` banner + disabled Start button when a live session exists
+
+### H6. No CI for build/lint ✅ Fixed 2026-06-05
+
+Added `.github/workflows/ci.yml` — runs on push/PR to `main`.
 
 ---
 
@@ -180,96 +182,75 @@ not rely on DOM sniffing.
 
 ### M1. `useState` used as a fire-once side effect ⏳ Deferred
 
-`App.tsx` (`QuickRecordFeeModal`) calls `useState(() => { db... .then(...) })`
-to load the last-used venue. The initializer is being used as `useEffect`/
-`useMemo` — it fires an async DB read during render and discards the state. It
-happens to run once, but it's an anti-pattern (double-invoked under StrictMode in
-dev, semantically wrong). Use `useEffect(() => {...}, [])`.
+`App.tsx` (`QuickRecordFeeModal`) uses `useState(() => { db... })` to load the
+last-used venue. Should be `useEffect`.
 
 ### M2. Date filtering mixes UTC-midnight and local interpretation ⏳ Deferred
 
-`filterSessions.ts:26–29` parses the filter bounds (`"YYYY-MM-DD"`) via
-`new Date(startDate)` — interpreted as **UTC midnight** — then compares against
-`new Date(s.startedAt).getTime()` and adds a hard-coded `86_399_999` for
-end-of-day. For users not on UTC, sessions near midnight can fall on the wrong
-side of a day boundary. Pick one convention (preferably local-day boundaries) and
-apply it consistently. Same UTC-split concern applies to `resolveFilterDates`'s
-`toISOString().split('T')[0]` presets.
+`filterSessions.ts` parses `"YYYY-MM-DD"` as UTC midnight while session
+timestamps are local ISO strings. Midnight-edge sessions can fall on the wrong
+day for non-UTC users.
 
 ### M3. CSV import: deterministic session ID can collide ⏳ Deferred
 
-`csvUtility.ts:169` derives the session id from `userId:startedAt:kind`. Two
-distinct sessions with the same start timestamp and kind (e.g. multi-tabling, or
-a coarse CSV that only has date granularity) produce the same UUID; the second is
-silently skipped by the dedupe guard. Consider including a row discriminator
-(buy-in, location, or row index) in the key, or document the limitation.
+Key `userId:startedAt:kind` collides for multi-tabling or date-only CSV rows.
 
 ### M4. CSV import relies on `new Date(arbitraryString)` ⏳ Deferred
 
-`csvUtility.ts:160–161` parses dates with the JS `Date` constructor on
-free-form CSV strings. Non-ISO/locale formats yield `Invalid Date`, whose
-`.toISOString()` throws — caught per row, but the row is lost with a generic
-error. Consider validating/normalizing the date format explicitly and surfacing a
-clearer per-row message.
+Invalid date strings throw on `.toISOString()`; row is lost.
 
-### M5. `ToolsPage.tsx` is a 951-line monolith ⏳ Deferred
+### M5. `ToolsPage.tsx` is a ~957-line monolith ⏳ Deferred
 
-It mixes the odds calculator, Monte-Carlo/enumeration engines, the hand
-evaluator, chip-chop math, and the full card-picker UI in one file. This is the
-largest file in the app by 2× and the hardest to test or change safely.
+Extract pure poker logic to `src/lib/poker/` with unit tests.
 
-**Recommendation:** Extract pure logic (`evaluateHand`, equity enumeration,
-`calculateChipChop`) into `src/lib/poker/` modules with unit tests, leaving
-`ToolsPage` as presentation. This also enables H3's evaluator tests.
+### M6. Pull overwriting `_dirty` on timestamp tie ✅ Fixed `cd85033`
 
-### M6. Pull can overwrite a `_dirty` record on a timestamp tie ✅ Fixed `cd85033`
+Pull now skips remote overwrite when local `_dirty` is true.
 
-`pullEntity` writes the remote record when `remote.updatedAt >= local.updatedAt`
-(`sync.ts:480`). The `>=` means an equal-millisecond remote wins and clears the
-local `_dirty` change (`fromRow` sets `_dirty:false`). For a single writer this is
-near-impossible, but the reconciliation guard protects only against *deletion* of
-dirty rows, not against *overwrite*.
+### M7. `scheduleSync()` is push-only ⏳ Noted
 
-**Fix applied:** The upsert branch now skips the write when `localRecord._dirty` is
-true, regardless of the timestamp comparison.
+Debounced writes call `pushDirty()` only. Full `syncNow` (push + pull) runs on
+login, reconnect, and 5-minute interval. Acceptable for single-device; consider
+pull-on-debounce if multi-device latency matters.
+
+### M8. Tournament ROI/ITM not on Analytics home ⏳ Deferred
+
+Cash-focused metrics are solid; spec §7 tournament headline stats not yet rendered.
+
+### M9. Large production bundle ⏳ Deferred
+
+~999 KB minified JS (~286 KB gzip). `ToolsPage` + Recharts are likely culprits.
+Dynamic import from the More tab would help.
 
 ---
 
 ## 🟢 Low / Nits
 
-- **L1.** ✅ **Partially fixed** — all 19 `TS6133` unused-var errors cleared. `no-explicit-any` in
-  `SyncContext.tsx:30` and `supabase.ts:6`, and `prefer-const` for `chop` / `nextPlayerIdx` in
-  `ToolsPage` remain. ESLint is still not in CI.
-- **L2.** ✅ **Fixed** `cd85033` — stale `eslint-disable-next-line` in `sync.ts` removed.
-- **L3.** ⏳ `db.ts` indexes `_syncStatus` in the v1 schema but the field was renamed
-  to `_dirty`; harmless (v1 is dropped) but confusing.
-- **L4.** ⏳ `generateUUID`'s fallback uses `Math.random()` (not cryptographically
-  random). Fine for this app; noted for awareness.
-- **L5.** ⏳ `supabase-backup.mjs` commits financial data into the repo. `CLAUDE.md`
-  and `README.md` both flag that this must move out before the repo goes public/multi-user.
-- **L6.** ✅ No secrets committed — `.env.local` correctly untracked. No action needed.
-- **L7.** ⏳ 5-minute sync interval hard-coded in two places; extract a shared constant.
+- **L1.** ✅ **Fixed** 2026-06-05 — ESLint in CI; all errors cleared (6 `react-refresh` warnings remain, non-blocking).
+- **L2.** ✅ **Fixed** `cd85033`
+- **L3.** ⏳ `db.ts` v1 schema references `_syncStatus`; harmless
+- **L4.** ⏳ `generateUUID` `Math.random()` fallback — acceptable
+- **L5.** ⏳ Backup JSON in repo — documented risk if public
+- **L6.** ✅ No secrets in repo
+- **L7.** ✅ **Fixed** 2026-06-05 — interval only in `SyncContext` (was duplicated in deleted `useBootstrap`)
 
 ---
 
 ## What's done well
 
-- **Faithful spec implementation.** The Dexie-as-source-of-truth model, idempotent
-  `upsert(onConflict:id)`, soft deletes, JSONB session embedding, and integer-cent
-  money are all implemented as specified, with the UI never awaiting the network on
-  the save path.
+- **Faithful spec implementation.** Dexie-as-source-of-truth, idempotent upserts,
+  soft deletes, JSONB session embedding, integer-cent money; UI never awaits
+  network on the save path.
 - **Sync FK ordering** (`ensureParentsDirty` / `reMarkParentsDirty` /
-  `repairOrphanedFKs` + the attempted/confirmed-ID gating in `pushEntity`) is a
-  genuinely careful solution to ordering writes under FK constraints, with a
-  per-record fallback when a bulk upsert fails. The sync mutex is correct.
-- **Money discipline.** `money.ts` and `formatCurrency` keep everything in integer
-  cents with guarded rounding; `sessionProfit` documents the open/busted cases.
-- **Analytics guards.** Every ratio in `analytics.ts` guards its divisor and
-  returns `null`, matching spec §7.
-- **RLS** is enabled per-table with per-operation policies and `with check` on
-  insert/update — correct multi-tenant isolation.
-- **Clear, honest comments.** The sync and schema files explain the *why*, including
-  the deliberate v1→v2 data-discard decision.
+  `repairOrphanedFKs` + attempted/confirmed-ID gating in `pushEntity`) is
+  carefully designed for FK-constrained push ordering.
+- **Money discipline.** `money.ts` keeps sums in integer cents; `sessionProfit`
+  documents open/busted cases; expenses tracked separately per spec §7.2.
+- **Analytics guards.** Every ratio in `analytics.ts` guards its divisor.
+- **RLS** per-table with `using` + `with check` on insert/update.
+- **Deployment.** Docker runtime `env-config.js` injection — credentials not
+  baked into the image.
+- **Clear comments.** Sync and schema files explain the *why*.
 
 ---
 
@@ -277,12 +258,11 @@ true, regardless of the timestamp comparison.
 
 | Priority | Item | Notes |
 |----------|------|-------|
-| 🟠 High | H1 — Delete `useBootstrap.ts` | Safe to do any time; zero risk |
-| 🟠 High | H3 — Add Vitest + first tests | Sync FK ordering + evaluator equity |
-| 🟠 High | H4 — Replace hamburger DOM sniffing | `DrawerContext` or prop drilling |
-| 🟡 Medium | M1 — Fix `useState` as side effect | Low bug risk but semantically wrong |
-| 🟡 Medium | M2 — Date boundary UTC/local | Affects midnight-session users only |
-| 🟡 Medium | M3/M4 — CSV import edge cases | Document or harden |
-| 🟡 Medium | M5 — Extract `src/lib/poker/` | Enables H3 evaluator tests |
-| 🟢 Low | L1 — Wire ESLint into CI | Prevents lint debt from accumulating |
-| 🟢 Low | L3, L7 | Cleanup / constants |
+| 🟠 High | H3 — Vitest + first unit tests | Sync FK + evaluator + money |
+| 🟡 Medium | M1 — `useEffect` in `QuickRecordFeeModal` | Trivial |
+| 🟡 Medium | M2 — Local-day date filtering | Midnight-edge users |
+| 🟡 Medium | M3/M4 — CSV import hardening | Document or fix |
+| 🟡 Medium | M5 — Extract `src/lib/poker/` | Enables H3 |
+| 🟡 Medium | M8 — Tournament ROI/ITM on Analytics | Spec §7 |
+| 🟡 Medium | M9 — Code-split heavy routes | Bundle size |
+| 🔮 Future | Multi-session support | Remove single-session lock; multi active cards |

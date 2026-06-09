@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
 import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
-import { startCashSession, startTournamentSession } from '@/hooks/useSessions'
+import { startCashSession, startTournamentSession, useOpenSession, OpenSessionError } from '@/hooks/useSessions'
 import { useAuth } from '@/lib/auth'
 import { deriveGameLabel } from '@/types'
 import { parseCents } from '@/lib/money'
@@ -42,6 +42,7 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
   const { user } = useAuth()
   const venues = useVenues()
   const gameConfigs = useGameConfigs()
+  const openSession = useOpenSession()
 
   const saved = loadPrefs()
 
@@ -73,18 +74,27 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
     if (!venueId)      { setError('Select a venue'); return }
     if (!gameConfigId) { setError('Select a game'); return }
     if (!amount || amount <= 0) { setError('Enter a valid buy-in amount'); return }
+    if (openSession) {
+      setError('Close your current live session on the Sessions tab before starting a new one.')
+      return
+    }
 
     // Persist selections before starting
     savePrefs({ format, venueId, gameConfigId, buyIn })
 
     setSaving(true)
-    if (format === 'cash') {
-      await startCashSession(user.id, venueId, gameConfigId, amount)
-    } else {
-      await startTournamentSession(user.id, venueId, gameConfigId, amount, tournamentName || undefined)
+    try {
+      if (format === 'cash') {
+        await startCashSession(user.id, venueId, gameConfigId, amount)
+      } else {
+        await startTournamentSession(user.id, venueId, gameConfigId, amount, tournamentName || undefined)
+      }
+      onClose()
+    } catch (err) {
+      setError(err instanceof OpenSessionError ? err.message : 'Could not start session')
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
-    onClose()
   }
 
   const hasVenues = venues.length > 0
@@ -116,6 +126,15 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
             </button>
           ))}
         </div>
+
+        {openSession && (
+          <div className="rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/10 p-3 text-sm text-[var(--color-text-primary)]">
+            <p>
+              You have a live {openSession.kind} session in progress. Close it on the Sessions tab
+              before starting another. (Multi-session support is planned for a future release.)
+            </p>
+          </div>
+        )}
 
         {(!hasVenues || !hasGames) && (
           <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3 text-sm text-[var(--color-text-muted)]">
@@ -178,8 +197,8 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
 
           <button
             type="submit"
-            disabled={saving || !hasVenues || !hasGames}
-            className={cn('btn-primary mt-1', (!hasVenues || !hasGames) && 'opacity-40 cursor-not-allowed')}
+            disabled={saving || !hasVenues || !hasGames || !!openSession}
+            className={cn('btn-primary mt-1', (!hasVenues || !hasGames || openSession) && 'opacity-40 cursor-not-allowed')}
           >
             {saving ? 'Starting…' : 'Start Session'}
           </button>
