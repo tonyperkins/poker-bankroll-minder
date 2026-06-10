@@ -1,4 +1,4 @@
-# Backup files (pushed to private homelab repo by CI — must not live in this public repo)
+# Backup files — never commit to this public repo
 backups/
 
 # Environment variables

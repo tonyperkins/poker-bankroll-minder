@@ -77,26 +77,10 @@ or `supabase db push` if you have the CLI configured.
 
 ## Backup
 
-An automated weekly backup runs every **Sunday at 06:00 UTC** via
-[`.github/workflows/backup.yml`](.github/workflows/backup.yml).
-
-It fetches all Supabase tables via the REST API and pushes a timestamped JSON file to
-`backups/poker-bankroll-minder/` in the **private `tonyperkins/homelab` repo**.
-The last 8 snapshots (~2 months) are retained; older files are pruned automatically.
-No backup data is committed to this public repo.
-
-**Required repository secrets** (Settings → Secrets → Actions):
-
-| Secret | Value |
-|---|---|
-| `SUPABASE_URL` | Your Supabase project URL (`https://xxxx.supabase.co`) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Secret key from Supabase Dashboard → Settings → API |
-| `HOMELAB_PAT` | GitHub Personal Access Token with `repo` write scope on `tonyperkins/homelab` |
-
-To create the PAT: GitHub → Settings → Developer Settings → Personal Access Tokens (fine-grained) →
-New token → set repository access to `tonyperkins/homelab` only → grant **Contents: Read and Write**.
-
-To trigger a manual backup: **Actions → Weekly Supabase Backup → Run workflow**.
+Automated weekly backups are handled by a scheduled workflow in the private
+[tonyperkins/homelab](https://github.com/tonyperkins/homelab) repository.
+Backup files are stored at `backups/poker-bankroll-minder/` in that repo and
+are never committed here.
 
 ---
 
