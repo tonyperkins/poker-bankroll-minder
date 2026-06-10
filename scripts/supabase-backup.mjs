@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 // scripts/supabase-backup.mjs
 // Fetches all PBM tables from Supabase and writes a timestamped JSON backup.
-// Keeps the last MAX_BACKUPS files; older ones are pruned automatically.
+// Backup files are written to BACKUP_DIR (default: /tmp/pbm-backups) and
+// pushed to the private homelab repo by the GitHub Actions workflow.
 //
 // Required env vars:
 //   SUPABASE_URL             — e.g. https://xxxx.supabase.co
 //   SUPABASE_SERVICE_ROLE_KEY — service_role key (NOT anon key)
 
-import { writeFileSync, mkdirSync, readdirSync, unlinkSync } from 'fs'
+import { writeFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
 
 const SUPABASE_URL = process.env.SUPABASE_URL
 const SERVICE_KEY  = process.env.SUPABASE_SERVICE_ROLE_KEY
-const BACKUP_DIR   = 'backups'
-const MAX_BACKUPS  = 8   // keep ~8 weeks of weekly snapshots
+const BACKUP_DIR   = process.env.BACKUP_DIR || '/tmp/pbm-backups'
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('❌  SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.')
@@ -70,20 +70,12 @@ async function main() {
   writeFileSync(filename, JSON.stringify(data, null, 2), 'utf8')
   console.log(`\n✅  Saved → ${filename}`)
 
-  // ── Prune old backups ───────────────────────────────────────────────────
-  const files = readdirSync(BACKUP_DIR)
-    .filter(f => f.startsWith('pbm-backup-') && f.endsWith('.json'))
-    .sort()  // lexicographic = chronological for YYYY-MM-DD names
-
-  if (files.length > MAX_BACKUPS) {
-    const toDelete = files.slice(0, files.length - MAX_BACKUPS)
-    for (const f of toDelete) {
-      unlinkSync(join(BACKUP_DIR, f))
-      console.log(`🗑   Pruned old backup: ${f}`)
-    }
+  // ── Emit filename for GitHub Actions downstream steps ──────────────────
+  if (process.env.GITHUB_OUTPUT) {
+    const { appendFileSync } = await import('fs')
+    appendFileSync(process.env.GITHUB_OUTPUT, `backup_file=${filename}\n`)
+    appendFileSync(process.env.GITHUB_OUTPUT, `backup_filename=pbm-backup-${dateSlug}.json\n`)
   }
-
-  console.log(`\n📁  Backups retained: ${Math.min(files.length, MAX_BACKUPS)}/${MAX_BACKUPS}\n`)
 }
 
 main().catch(err => {

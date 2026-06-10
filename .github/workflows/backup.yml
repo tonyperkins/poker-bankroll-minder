@@ -8,21 +8,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # needed to commit the backup file back to the repo
+  contents: read   # this repo is public — no writes needed here
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true   # opt into Node.js 24 runner
 
 jobs:
   backup:
-    name: Backup Supabase → backups/
+    name: Backup Supabase → homelab repo
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout poker-bankroll-minder (scripts only)
         uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node.js 24
         uses: actions/setup-node@v4
@@ -30,19 +28,33 @@ jobs:
           node-version: '24'
 
       - name: Run backup script
+        id: backup
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/supabase-backup.mjs
 
-      - name: Commit and push backup
+      - name: Checkout homelab repo
+        uses: actions/checkout@v4
+        with:
+          repository: tonyperkins/homelab
+          token: ${{ secrets.HOMELAB_PAT }}
+          path: homelab
+
+      - name: Copy backup into homelab and push
         run: |
+          DEST=homelab/backups/poker-bankroll-minder
+          mkdir -p "$DEST"
+          cp "${{ steps.backup.outputs.backup_file }}" "$DEST/"
+          # Prune to keep last 8 snapshots
+          ls -1t "$DEST"/pbm-backup-*.json | tail -n +9 | xargs -r rm --
+          cd homelab
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add backups/
+          git add backups/poker-bankroll-minder/
           if git diff --staged --quiet; then
             echo "No changes to commit — backup already up to date."
           else
-            git commit -m "chore: weekly Supabase backup $(date -u +%Y-%m-%d)"
+            git commit -m "chore: pbm weekly backup $(date -u +%Y-%m-%d)"
             git push
           fi

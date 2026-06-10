@@ -80,9 +80,10 @@ or `supabase db push` if you have the CLI configured.
 An automated weekly backup runs every **Sunday at 06:00 UTC** via
 [`.github/workflows/backup.yml`](.github/workflows/backup.yml).
 
-It fetches all Supabase tables via the REST API and commits a timestamped JSON file to
-`backups/pbm-backup-YYYY-MM-DD.json`. The last 8 snapshots (~2 months) are retained;
-older files are pruned automatically.
+It fetches all Supabase tables via the REST API and pushes a timestamped JSON file to
+`backups/poker-bankroll-minder/` in the **private `tonyperkins/homelab` repo**.
+The last 8 snapshots (~2 months) are retained; older files are pruned automatically.
+No backup data is committed to this public repo.
 
 **Required repository secrets** (Settings → Secrets → Actions):
 
@@ -90,12 +91,10 @@ older files are pruned automatically.
 |---|---|
 | `SUPABASE_URL` | Your Supabase project URL (`https://xxxx.supabase.co`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret key from Supabase Dashboard → Settings → API |
+| `HOMELAB_PAT` | GitHub Personal Access Token with `repo` write scope on `tonyperkins/homelab` |
 
-> **Multi-user / public note:** The backup currently commits JSON containing session data
-> into this repository. If the repo is ever made public or extended to multiple users,
-> the backup target must move to a private store (e.g. a private S3 bucket or a separate
-> private repo). There is no real PII in the current schema, but user financial data
-> should not live in a public repo.
+To create the PAT: GitHub → Settings → Developer Settings → Personal Access Tokens (fine-grained) →
+New token → set repository access to `tonyperkins/homelab` only → grant **Contents: Read and Write**.
 
 To trigger a manual backup: **Actions → Weekly Supabase Backup → Run workflow**.
 
