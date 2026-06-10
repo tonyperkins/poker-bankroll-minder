@@ -3,8 +3,6 @@
 A personal, **offline-first** poker bankroll tracker built as a mobile-first PWA.
 Fast session entry is the product. Everything else — analytics, sync, tools — serves that core.
 
-> **Status:** Active personal use / private beta. Not yet public.
-
 ---
 
 ## Features
@@ -19,7 +17,7 @@ Fast session entry is the product. Everything else — analytics, sync, tools �
 | **Sync** | Dexie (IndexedDB) ↔ Supabase background sync — UI never awaits the network |
 | **Import** | Legacy CSV import (Poker Minder format) |
 | **Export** | Native CSV export (full model, both cash + tournament) and lossless JSON backup |
-| **Backups** | Automated weekly Supabase snapshot via GitHub Actions |
+| **Backups** | Automated weekly Supabase snapshot (workflow in private homelab repo) |
 | **Auth** | Supabase magic-link — no passwords |
 
 ---
@@ -101,5 +99,5 @@ Access via **Settings → Backup** in the app.
 | File | Purpose |
 |---|---|
 | [`spec.md`](spec.md) | Full data model, schema, sync architecture, validation, MVP scope — source of truth |
-| [`CLAUDE.md`](CLAUDE.md) | AI agent context: architecture decisions, conventions, shipped features |
+| [`AGENTS.md`](AGENTS.md) | AI agent context: architecture decisions, conventions, shipped features |
 | [`mockups-deprecated.html`](mockups-deprecated.html) | Original visual mockups (historical reference only) |

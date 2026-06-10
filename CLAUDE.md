@@ -60,14 +60,6 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
   history API cannot reliably clean up dummy entries without an async `history.back()` call that
   races against the next modal mounting. Removed entirely — do not re-attempt this approach.
 
-## Suggested build order
-
-1. TS types (spec §5) → Dexie schema + Supabase DDL/RLS (spec §6).
-2. Data-access layer over Dexie + the sync engine (spec §4.3) — get offline-first solid first.
-3. Magic-link auth + the RLS-safe insert path.
-4. Log → Active Session → close flow (the fast-entry core), then Sessions list + detail.
-5. Dashboard + analytics last (all derived; cheap once data flows).
-
 ## Shipped features (post-MVP — current state of the app)
 
 ### Navigation
@@ -82,8 +74,7 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
   grouped list of sections; with it, opens that sub-section directly. Back button behaviour:
   if opened via drawer shortcut (`initialSection` set) → back closes the overlay entirely;
   if opened from the list (user tapped a row) → back returns to the list.
-- **Hamburger trigger**: still uses `onClickCapture` + `.icon-btn` class + SVG class
-  string-sniff in `App.tsx` (H4 — deferred, works but brittle).
+- **Hamburger trigger**: opens the drawer; settings and tools now live under the **More** tab via explicit `MenuRow` navigation in `MorePage.tsx`.
 
 ### FAB speed-dial (`src/pages/sessions/AddSessionFAB.tsx`)
 - Opens 5 actions: New Active Session, New Played Session, Purchase Time, Purchase Membership, New Note.
@@ -145,14 +136,12 @@ Rendered identically on both Home and Sessions tabs:
 - Rank digits are `text-xl font-black`; suit symbol unchanged (`text-base`).
 - Picker flyout has no height cap — all 4 suit rows visible; horizontal scroll per row.
 
-### Backup system (`scripts/supabase-backup.mjs` + `.github/workflows/backup.yml`)
-- **Weekly GitHub Actions workflow** runs every Sunday 06:00 UTC (+ manual dispatch).
+### Backup system (`homelab/scripts/pbm-backup.mjs` + `homelab/.github/workflows/pbm-backup.yml`)
+- **Weekly GitHub Actions workflow** in the private `tonyperkins/homelab` repo runs every Sunday 06:00 UTC.
 - Fetches all Supabase tables via REST API (`session`, `venue`, `game_config`,
-  `venue_group`, `financial_transaction`) using the `SUPABASE_SERVICE_ROLE_KEY` secret.
-- Commits `backups/pbm-backup-YYYY-MM-DD.json` to the repo; keeps last 8 files.
-- **If the repo goes public or multi-user**: the backup target MUST move out of the repo
-  (private S3, separate private repo, etc.) — financial session data must not be committed
-  to a public repository.
+  `venue_group`, `financial_transaction`) using `PBM_SUPABASE_SERVICE_ROLE_KEY` secret in homelab.
+- Commits `backups/poker-bankroll-minder/pbm-backup-YYYY-MM-DD.json` to homelab; keeps last 8 files.
+- This repo has **no backup script and no backup workflow** — `backups/` is gitignored here.
 
 ### Import / Export (`src/lib/csvUtility.ts`)
 - `exportSessionsCSV()` — native model CSV; covers cash + tournament; amounts in integer
