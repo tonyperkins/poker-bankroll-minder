@@ -146,6 +146,14 @@ begin
 end $$;
 
 -- ============================================================
+-- Data API grants (Supabase no longer auto-grants on new public tables)
+-- ============================================================
+
+grant select, insert, update, delete
+  on venue_group, venue, game_config, financial_transaction, session
+  to authenticated, service_role;
+
+-- ============================================================
 -- Indexes
 -- ============================================================
 
