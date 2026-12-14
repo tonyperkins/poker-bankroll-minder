@@ -18,8 +18,7 @@ import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { deriveGameLabel } from '@/types'
 import { useGlobalFilters } from '@/lib/FilterContext'
 import type { SessionFilterState, FormatFilter } from '@/lib/FilterContext'
-import { computePresetDates } from '@/pages/analytics/AnalyticsFilterPanel'
-import type { DateRangePreset } from '@/pages/analytics/AnalyticsFilterPanel'
+import { computePresetDates, type DateRangePreset } from '@/lib/calendar'
 import { cn } from '@/lib/utils'
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -44,20 +43,6 @@ const DAY_PILLS: { id: DateRangePreset; label: string }[] = [
   { id: '60d', label: '60d' },
   { id: '90d', label: '90d' },
 ]
-
-// ── Helper ─────────────────────────────────────────────────────────────────
-
-function presetToDates(id: DateRangePreset): { startDate: string; endDate: string } {
-  if (id === 'all') return { startDate: '', endDate: '' }
-  if (id === '60d') {
-    // computePresetDates doesn't have 60d so compute manually
-    const now = new Date()
-    const d = new Date(now)
-    d.setDate(d.getDate() - 60)
-    return { startDate: d.toISOString().split('T')[0], endDate: now.toISOString().split('T')[0] }
-  }
-  return computePresetDates(id)
-}
 
 // ── Component ──────────────────────────────────────────────────────────────
 
@@ -86,7 +71,7 @@ export function SessionFilterBar() {
   // ── Sheet helpers ─────────────────────────────────────────────────────────
 
   function openSheet() {
-    setTemp({ ...filters })
+    setTemp(filters.datePreset === 'custom' ? filters : { ...filters, ...computePresetDates(filters.datePreset) })
     setShowSheet(true)
   }
 
@@ -101,7 +86,7 @@ export function SessionFilterBar() {
   }
 
   function setTempPreset(id: DateRangePreset) {
-    const dates = presetToDates(id)
+    const dates = computePresetDates(id)
     setTemp(t => ({ ...t, datePreset: id, startDate: dates.startDate, endDate: dates.endDate }))
   }
 

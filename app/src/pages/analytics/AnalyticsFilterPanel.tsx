@@ -3,8 +3,7 @@ import { useVenues } from '@/hooks/useVenues'
 import { useGameConfigs } from '@/hooks/useGameConfigs'
 import { deriveGameLabel } from '@/types'
 import { cn } from '@/lib/utils'
-
-export type DateRangePreset = 'all' | '1d' | '7d' | '30d' | '60d' | '90d' | 'ytd' | 'this_month' | 'last_month' | 'this_year' | 'last_year' | 'custom'
+import { computePresetDates, type DateRangePreset } from '@/lib/calendar'
 
 export interface FilterState {
   datePreset: DateRangePreset
@@ -29,43 +28,6 @@ const QUICK_PRESETS: { id: DateRangePreset; label: string }[] = [
   { id: '90d', label: '90d' },
   { id: 'ytd', label: 'YTD' },
 ]
-
-export function computePresetDates(preset: DateRangePreset): { startDate: string; endDate: string } {
-  const now = new Date()
-  const today = now.toISOString().split('T')[0]
-  const daysAgo = (n: number) => {
-    const d = new Date(now)
-    d.setDate(d.getDate() - n)
-    return d.toISOString().split('T')[0]
-  }
-  switch (preset) {
-    case '1d':   return { startDate: daysAgo(1), endDate: today }
-    case '7d':   return { startDate: daysAgo(7), endDate: today }
-    case '30d':  return { startDate: daysAgo(30), endDate: today }
-    case '90d':  return { startDate: daysAgo(90), endDate: today }
-    case 'ytd':  return { startDate: `${now.getFullYear()}-01-01`, endDate: today }
-    case 'this_month': {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1)
-      return { startDate: start.toISOString().split('T')[0], endDate: today }
-    }
-    case 'last_month': {
-      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-      const end   = new Date(now.getFullYear(), now.getMonth(), 0)
-      return { startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0] }
-    }
-    case 'this_year': {
-      return { startDate: `${now.getFullYear()}-01-01`, endDate: today }
-    }
-    case 'last_year': {
-      const y = now.getFullYear() - 1
-      return { startDate: `${y}-01-01`, endDate: `${y}-12-31` }
-    }
-    case 'all':
-    case 'custom':
-    default:
-      return { startDate: '', endDate: '' }
-  }
-}
 
 export function AnalyticsFilterPanel({ filters, onChange, onClose }: AnalyticsFilterPanelProps) {
   const venues = useVenues()

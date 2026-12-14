@@ -21,18 +21,18 @@ interface SessionPrefs {
   buyIn: string
 }
 
-function loadPrefs(): Partial<SessionPrefs> {
+function loadPrefs(userId: string): Partial<SessionPrefs> {
   try {
-    const raw = localStorage.getItem(PREFS_KEY)
+    const raw = localStorage.getItem(`${PREFS_KEY}:${userId}`)
     return raw ? (JSON.parse(raw) as Partial<SessionPrefs>) : {}
   } catch {
     return {}
   }
 }
 
-function savePrefs(prefs: Partial<SessionPrefs>) {
+function savePrefs(userId: string, prefs: Partial<SessionPrefs>) {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+    localStorage.setItem(`${PREFS_KEY}:${userId}`, JSON.stringify(prefs))
   } catch {
     // ignore
   }
@@ -44,7 +44,7 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
   const gameConfigs = useGameConfigs()
   const openSession = useOpenSession()
 
-  const saved = loadPrefs()
+  const [saved] = useState(() => user ? loadPrefs(user.id) : {})
 
   const [format, setFormat]               = useState<'cash' | 'tournament'>(saved.format ?? 'cash')
   const [venueId, setVenueId]             = useState(saved.venueId ?? '')
@@ -79,9 +79,6 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
       return
     }
 
-    // Persist selections before starting
-    savePrefs({ format, venueId, gameConfigId, buyIn })
-
     setSaving(true)
     try {
       if (format === 'cash') {
@@ -89,6 +86,7 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
       } else {
         await startTournamentSession(user.id, venueId, gameConfigId, amount, tournamentName || undefined)
       }
+      savePrefs(user.id, { format, venueId, gameConfigId, buyIn })
       onClose()
     } catch (err) {
       setError(err instanceof OpenSessionError ? err.message : 'Could not start session')
@@ -183,7 +181,7 @@ export function NewSessionSheet({ onClose }: NewSessionSheetProps) {
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
               <input
-                type="number" min="1" step="1" required
+                type="number" min="0.01" step="0.01" required
                 autoFocus
                 placeholder="200"
                 value={buyIn} onChange={e => setBuyIn(e.target.value)}

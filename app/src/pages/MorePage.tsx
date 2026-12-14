@@ -27,7 +27,7 @@ const ANALYTICS_SECTION: SectionConfig = {
 const DATA_SECTIONS: SectionConfig[] = [
   { id: 'venues',  label: 'Venues',         description: 'Manage clubs & card rooms',    icon: MapPin,       color: 'text-[#F59E0B]' },
   { id: 'games',   label: 'Game Configs',   description: 'Stakes & game types',           icon: Gamepad2,     color: 'text-[#10B981]' },
-  { id: 'backup',  label: 'Import / Export',description: 'Backup & restore data',         icon: FolderDown,   color: 'text-[#A78BFA]' },
+  { id: 'backup',  label: 'Import / Export',description: 'Export sessions or import legacy CSV',         icon: FolderDown,   color: 'text-[#A78BFA]' },
 ]
 
 const TOOLS_SECTION: SectionConfig = {
@@ -117,7 +117,7 @@ export function MorePage() {
     const configs: Record<Exclude<Section, 'analytics' | 'tools'>, { label: string; description: string; content: React.ReactNode }> = {
       venues:  { label: 'Venues',         description: 'Manage clubs and card rooms', content: <VenuesTab /> },
       games:   { label: 'Game Configs',   description: 'Stakes and game types',        content: <GameConfigsTab /> },
-      backup:  { label: 'Import / Export',description: 'Backup and restore data',      content: <BackupTab /> },
+      backup:  { label: 'Import / Export',description: 'Export sessions or import legacy CSV',      content: <BackupTab /> },
       account: { label: 'Account',        description: 'Sign-in and sync',             content: <AccountTab /> },
     }
     const cfg = configs[section as keyof typeof configs]

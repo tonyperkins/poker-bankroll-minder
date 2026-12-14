@@ -69,7 +69,7 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
           gameConfigId,
           buyIn: initialBuyIn,
           payout: finalResult,
-          place: place ? parseInt(place, 10) : undefined,
+          place: place ? Number(place) : undefined,
           startedAt: new Date(startedAt).toISOString(),
           endedAt: new Date(endedAt).toISOString(),
           tournamentName: tournamentName || undefined,
@@ -145,7 +145,7 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
                 <input
-                  type="number" required placeholder="200"
+                  type="number" step="0.01" required placeholder="200"
                   value={buyIn} onChange={e => setBuyIn(e.target.value)}
                   className="input" style={{ paddingLeft: '1.75rem' }}
                 />
@@ -157,7 +157,7 @@ export function NewPlayedSessionSheet({ onClose }: NewPlayedSessionSheetProps) {
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
                 <input
-                  type="number" required placeholder="0"
+                  type="number" step="0.01" required placeholder="0"
                   value={cashOut} onChange={e => setCashOut(e.target.value)}
                   className="input" style={{ paddingLeft: '1.75rem' }}
                 />

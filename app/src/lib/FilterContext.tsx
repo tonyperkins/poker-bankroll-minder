@@ -5,8 +5,8 @@
  *   const { filters, setFilters, resetFilters, hasActiveFilters, hasAdvanced } = useGlobalFilters()
  */
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
-import { computePresetDates } from '@/pages/analytics/AnalyticsFilterPanel'
-import type { DateRangePreset } from '@/pages/analytics/AnalyticsFilterPanel'
+import { computePresetDates, type DateRangePreset } from '@/lib/calendar'
+import { useAuth } from './auth'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -35,24 +35,14 @@ export const EMPTY_FILTERS: SessionFilterState = {
 /** Resolved start/end date strings for the current filter state. */
 export function resolveFilterDates(f: SessionFilterState): { startDate: string; endDate: string } {
   if (f.datePreset === 'custom') return { startDate: f.startDate, endDate: f.endDate }
-  if (f.datePreset === 'all')    return { startDate: '', endDate: '' }
-  // Handle any presets not covered by computePresetDates (e.g. 60d)
-  if (f.datePreset === '60d') {
-    const now   = new Date()
-    const start = new Date(now)
-    start.setDate(start.getDate() - 60)
-    return { startDate: start.toISOString().split('T')[0], endDate: now.toISOString().split('T')[0] }
-  }
   return computePresetDates(f.datePreset)
 }
 
 // ── Context ────────────────────────────────────────────────────────────────
 
-const STORAGE_KEY = 'global_session_filters'
-
-function loadFilters(): SessionFilterState {
+function loadFilters(storageKey: string): SessionFilterState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey)
     if (raw) return { ...EMPTY_FILTERS, ...JSON.parse(raw) }
   } catch { /* ignore */ }
   return { ...EMPTY_FILTERS }
@@ -69,12 +59,14 @@ interface FilterContextValue {
 const FilterContext = createContext<FilterContextValue | null>(null)
 
 export function FilterProvider({ children }: { children: ReactNode }) {
-  const [filters, setFiltersRaw] = useState<SessionFilterState>(loadFilters)
+  const { user } = useAuth()
+  const storageKey = `global_session_filters:${user?.id}`
+  const [filters, setFiltersRaw] = useState<SessionFilterState>(() => loadFilters(storageKey))
 
   const setFilters = useCallback((f: SessionFilterState) => {
     setFiltersRaw(f)
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(f)) } catch { /* ignore */ }
-  }, [])
+    try { localStorage.setItem(storageKey, JSON.stringify(f)) } catch { /* ignore */ }
+  }, [storageKey])
 
   const resetFilters = useCallback(() => setFilters({ ...EMPTY_FILTERS }), [setFilters])
 

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useLocalSave } from '@/hooks/useLocalSave'
 import { PlusCircle, CheckCircle, Receipt } from 'lucide-react'
 import { addBuyIn, addExpense, removeExpense, closeCashSession } from '@/hooks/useSessions'
 import { formatCurrency, formatDuration } from '@/lib/utils'
@@ -46,50 +47,43 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
   const [expenseNotes, setExpenseNotes] = useState('')
   const [cashOut, setCashOut] = useState('')
   const [closeNotes, setCloseNotes] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { saving, save, error } = useLocalSave()
 
   async function handleBuyIn(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(buyInAmount)
     if (!amount || amount <= 0) return
-    setSaving(true)
-    await addBuyIn(session.id, amount)
+    if (!await save(() => addBuyIn(session.id, amount))) return
     setBuyInAmount('')
     setShowBuyIn(false)
-    setSaving(false)
   }
 
   async function handleExpense(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(expenseAmount)
     if (!amount || amount <= 0) return
-    setSaving(true)
-    await addExpense(session.id, { type: expenseType, amount, notes: expenseNotes || undefined })
+    if (!await save(() => addExpense(session.id, { type: expenseType, amount, notes: expenseNotes || undefined }))) return
     setExpenseAmount('')
     setExpenseNotes('')
     setShowExpense(false)
-    setSaving(false)
   }
 
   async function handleQuickTip(dollars: number) {
     if (saving) return
-    setSaving(true)
-    await addExpense(session.id, { type: 'tips', amount: dollars * 100, notes: undefined })
-    setSaving(false)
+    await save(() => addExpense(session.id, { type: 'tips', amount: dollars * 100, notes: undefined }))
   }
 
   async function handleClose(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(cashOut)
     if (amount === null || amount < 0) return
-    setSaving(true)
-    await closeCashSession(session.id, amount, closeNotes)
-    setSaving(false)
+    await save(() => closeCashSession(session.id, amount, closeNotes))
   }
 
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-[var(--color-accent)] bg-[var(--color-surface)] p-4">
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
@@ -124,7 +118,8 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
               <span className="text-xs font-semibold text-white">{formatCurrency(exp.amount)}</span>
               <button
                 type="button"
-                onClick={() => removeExpense(session.id, exp.id)}
+                disabled={saving}
+                onClick={() => save(() => removeExpense(session.id, exp.id))}
                 className="flex items-center justify-center w-4 h-4 rounded-full text-[var(--color-text-muted)] hover:text-[var(--color-red)] transition-colors text-[11px] leading-none"
                 aria-label="Delete expense"
               >
@@ -140,7 +135,7 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
         <form onSubmit={handleBuyIn} className="flex gap-2">
           <div className="relative flex-1">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-            <input autoFocus type="number" min="1" step="1" placeholder="Amount" value={buyInAmount}
+            <input autoFocus type="number" min="0.01" step="0.01" placeholder="Amount" value={buyInAmount}
               onChange={e => setBuyInAmount(e.target.value)} className="input" style={{ paddingLeft: '1.75rem' }} />
           </div>
           <button type="submit" disabled={saving} className="btn-primary px-4">Add</button>
@@ -156,7 +151,7 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
             </select>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-              <input autoFocus type="number" min="0" step="1" placeholder="Amount" value={expenseAmount}
+              <input autoFocus type="number" min="0.01" step="0.01" placeholder="Amount" value={expenseAmount}
                 onChange={e => setExpenseAmount(e.target.value)} className="input" style={{ paddingLeft: '1.75rem' }} />
             </div>
           </div>
@@ -174,7 +169,7 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
             <label className="text-xs font-medium text-[var(--color-text-muted)]">Cash out amount</label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-              <input autoFocus type="number" min="0" step="1" placeholder="0" value={cashOut}
+              <input autoFocus type="number" min="0" step="0.01" placeholder="0" value={cashOut}
                 onChange={e => setCashOut(e.target.value)} className="input" style={{ paddingLeft: '1.75rem' }} />
             </div>
           </div>

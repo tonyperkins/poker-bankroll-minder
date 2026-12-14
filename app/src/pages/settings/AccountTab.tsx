@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 function SyncStatusRow() {
   const { state, error, lastSyncAt, dirtyCount, forceSync } = useSyncStatus()
 
-  const online = navigator.onLine
+  const online = state !== 'offline'
 
   const icon = !online
     ? <WifiOff size={15} className="text-[var(--color-text-muted)]" />
@@ -28,7 +28,7 @@ function SyncStatusRow() {
       : 'Synced'
     : state === 'error'
     ? 'Sync failed'
-    : 'Not synced'
+    : state === 'pending' ? 'Saved locally' : 'Not synced'
 
   return (
     <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 flex flex-col gap-3">
@@ -57,6 +57,9 @@ function SyncStatusRow() {
         </button>
       </div>
 
+      {state !== 'success' && lastSyncAt && (
+        <p className="text-xs text-[var(--color-text-muted)]">Last successful sync {lastSyncAt.toLocaleString()}</p>
+      )}
       {state === 'error' && error && (
         <p className="text-xs text-red-400 bg-red-500/10 rounded-lg px-3 py-2 font-mono break-all">
           {error}

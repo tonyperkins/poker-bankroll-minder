@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useCashSessions } from '@/hooks/useSessions'
 import { useTournamentSessions } from '@/hooks/useTournaments'
 import { useAllGameConfigs } from '@/hooks/useGameConfigs'
-import { useVenues } from '@/hooks/useVenues'
+import { useAllVenues } from '@/hooks/useVenues'
 import { sessionProfit } from '@/types'
 import { formatCurrency } from '@/lib/utils'
 import { StatsCard } from '@/components/StatsCard'
@@ -29,7 +29,7 @@ export function AnalyticsPage() {
   const cashSessions   = useCashSessions()
   const tournSessions  = useTournamentSessions()
   const gameConfigs    = useAllGameConfigs()
-  const venues         = useVenues()
+  const venues         = useAllVenues()
 
   const venuesById    = useMemo(() => new Map(venues.map(v => [v.id, v])), [venues])
   const configsById   = useMemo(() => new Map(gameConfigs.map(c => [c.id, c])), [gameConfigs])

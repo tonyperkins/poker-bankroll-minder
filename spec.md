@@ -110,21 +110,23 @@ interface SyncMeta {
 **Mutation flow (write):**
 1. UI mutates a record in Dexie, sets `updatedAt = now`, `_dirty = true`.
 2. UI re-renders immediately from Dexie. Done — user sees their change instantly, online or not.
-3. `scheduleSync()` (debounced 1.5 s) calls `pushDirty()`, which finds all `_dirty` records and
-   `upsert`s them to Supabase (`onConflict: id`).
-4. On success, clears `_dirty`.
+3. `scheduleSync()` debounces changes for 1.5 seconds and starts the same cycle as **Sync now**.
+4. Finished session edits remain a draft until Save. Save checks the original version and
+   commits one validated session. Cancel, backdrop and close discard the draft. Live tips,
+   starts, fee edits and session changes use local transactions.
 
-**Reconciliation flow (read):**
-1. On login, `SyncContext` calls `syncNow(userId)` = `pushDirty()` then `pullAll(userId)`.
-2. `pullAll` fetches every row for the user from each entity table.
-3. For each remote row, compare to the local row by `updatedAt`. **Last-write-wins**: the higher
-   `updatedAt` survives. (Single user → effectively never contended.)
-4. Apply winners to Dexie. Dexie live queries update the UI reactively.
-5. **Orphan reconciliation:** after upserting remote records, scan all local records for the user.
-   Any record whose `id` is not in the remote set **and** has `_dirty = false` is deleted from
-   Dexie. This handles hard-deletes performed on another device (e.g. "Wipe All" in Backup).
-   Records with `_dirty = true` are preserved — they are unsent offline creations.
-6. Also fires on `window.online` event and every 5 minutes while the app is open.
+**Reconciliation flow**
+1. On login, reconnect, foregrounding, manual retry, after writes and every five minutes,
+   verify the current account and upload only its dirty rows in dependency order.
+2. Migration 002 returns the existing row for an older or equal incoming timestamp.
+   Apply the acknowledged winner only if the local version still matches the sent version.
+3. Fetch each table in ID order with exact counts. Reject incomplete pages, duplicate IDs,
+   ownership mismatches and changing counts. An upload missing from the same cycle's
+   download goes back into the pending queue.
+4. Recheck account identity, then apply all completed downloads in one Dexie transaction.
+   Apply newer remote rows to clean records. Remove a missing local row only if it was clean
+   before the download, remains clean and has the same version. Preserve pending edits.
+5. Only a complete cycle with no pending records advances the last successful sync time.
 
 **Timestamp normalization.** All `updatedAt` comparisons use epoch milliseconds
 (`new Date(ts).getTime()`) rather than string comparison. This avoids mismatches between JS ISO
@@ -132,7 +134,7 @@ format (`"…Z"`) and PostgreSQL timestamptz format (`"…+00:00"`).
 
 **Sync mutex.** A module-level `_syncing` flag prevents overlapping `syncNow()` calls from the
 5-minute interval, the `online` event, and the `scheduleSync()` debounce timer. If a cycle is
-already running, subsequent calls are silently dropped.
+already running, further requests for that user coalesce into a follow-up cycle.
 
 **Conflict policy.** Last-write-wins by `updatedAt`, whole-record. Field-level merging is
 unnecessary for a single user and adds complexity for no benefit. Document it and move on.
@@ -144,8 +146,8 @@ Dexie's `put()` overwrites rather than duplicating. A pre-insert guard also skip
 deterministic ID already exists in Dexie.
 
 **Push resilience (three layers):**
-- **`repairOrphanedFKs()`** — before each push cycle, scans venues for `venue_group_id` values whose
-  parent group no longer exists in local Dexie (from prior hard-deletes) and nulls them out so the
+- **Venue repair** — before each push cycle, scan dirty venues for `venue_group_id` values whose
+  parent group no longer exists in local Dexie (from prior hard-deletes) and clear them so the
   venue can sync without violating the FK constraint.
 - **`ensureParentsDirty()`** — before each push cycle, walks every dirty child record (sessions,
   venues, transactions) and ensures the parent records they reference via FK (venue, game_config,
@@ -162,7 +164,7 @@ deterministic ID already exists in Dexie.
 
 **Sync status visibility (`SyncContext`):**
 `SyncProvider` wraps the app and exposes `{ state, error, lastSyncAt, dirtyCount, forceSync }`.
-The Account settings tab shows the live sync state (idle / syncing / success / error), last sync
+The Account settings tab shows the live sync state (idle / syncing / pending / offline / success / error), last sync
 time, a count of unsynced records, any error text, and a **Sync now** button for manual forcing.
 
 ### 4.4 Why embed collections as JSONB (the schema decision that eases sync)
@@ -184,7 +186,10 @@ with FKs — they're referenced across sessions and benefit from relational inte
 
 ### 4.5 Auth (resolved)
 
-Supabase magic link (passwordless). Session persists on device after first login. RLS enforces
+Supabase magic link (passwordless). The last valid public configuration and the existing
+Supabase session allow local reads and writes while token refresh is pending. Sign-out removes
+the persisted session. Missing configuration on first use or a changed project URL shows a
+retry screen. Sync requires a matching authenticated session. RLS enforces
 per-user isolation. (See §6.3 for the PWA redirect gotcha.)
 
 ---
@@ -588,8 +593,8 @@ buy-ins) is added later on the Active Session screen. Defaults: venue/game = mos
 
 - First run: no venues/games yet → Log screen offers inline "create venue" / "create game" so the
   user is never dead-ended.
-- Open session exists → Home shows a persistent banner; Log warns before starting a second
-  concurrent session (allowed, but confirmed).
+- Open session exists → Home shows a persistent banner; Log requires closing the active
+  session before another can start.
 - Open session with no `cashOut`/`payout` → excluded from profit analytics, shown as "in progress."
 
 ---
@@ -686,10 +691,10 @@ soft process to preserve session history integrity:
 
 ## 15. Analytics Filter Persistence
 
-The Analytics page segment (All / Tournament / Cash) and all filter panel state (date preset,
-venue, game config, stakes) are persisted to `localStorage` under the key `analytics_prefs`.
-State is restored on page mount and updated on every change. This ensures the user's last view
-survives app reload and PWA cold starts.
+Home, Sessions and Analytics detail share filters stored under `global_session_filters:<userId>`.
+A session belongs to its device-local start date. Both calendar bounds are inclusive.
+Rolling periods include today, so 7d covers today and six earlier dates. Fee dates also
+use the local calendar. Timestamps stay in UTC for storage.
 
 ---
 

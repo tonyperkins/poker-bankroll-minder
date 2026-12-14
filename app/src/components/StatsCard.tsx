@@ -14,8 +14,8 @@ import type { Session } from '@/types'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { winRate, averageBuyIn } from '@/lib/analytics'
 import { useGlobalFilters } from '@/lib/FilterContext'
-import { useVenues } from '@/hooks/useVenues'
-import { useGameConfigs } from '@/hooks/useGameConfigs'
+import { useAllVenues } from '@/hooks/useVenues'
+import { useAllGameConfigs } from '@/hooks/useGameConfigs'
 import { cn } from '@/lib/utils'
 
 interface StatsCardProps {
@@ -43,7 +43,7 @@ function dateLabel(preset: string, startDate: string, endDate: string): string |
   if (MAP[preset]) return MAP[preset]
   if (preset === 'custom' && startDate && endDate) {
     const fmt = (s: string) =>
-      new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      new Date(`${s}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
     return `${fmt(startDate)} – ${fmt(endDate)}`
   }
   return null
@@ -53,8 +53,8 @@ function dateLabel(preset: string, startDate: string, endDate: string): string |
 
 export function StatsCard({ sessions }: StatsCardProps) {
   const { filters }  = useGlobalFilters()
-  const venues       = useVenues()
-  const gameConfigs  = useGameConfigs()
+  const venues       = useAllVenues()
+  const gameConfigs  = useAllGameConfigs()
 
   // ── computed stats ─────────────────────────────────────────────────────────
   const totalProfit  = useMemo(() => sessions.reduce((s, sess) => s + (sessionProfit(sess) ?? 0), 0), [sessions])

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useLocalSave } from '@/hooks/useLocalSave'
 import { PlusCircle, CheckCircle, Receipt } from 'lucide-react'
 import { addEntry, addExpense, closeTournament } from '@/hooks/useSessions'
 import { formatCurrency, formatDuration } from '@/lib/utils'
@@ -52,39 +53,33 @@ export function ActiveTournamentCard({ session }: ActiveTournamentCardProps) {
   const [payout, setPayout] = useState('')
   const [place, setPlace] = useState('')
   const [closeNotes, setCloseNotes] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { saving, save, error } = useLocalSave()
 
   async function handleEntry(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(entryAmount)
     if (!amount || amount <= 0) return
-    setSaving(true)
-    await addEntry(session.id, entryType, amount)
+    if (!await save(() => addEntry(session.id, entryType, amount))) return
     setEntryAmount('')
     setShowEntry(false)
-    setSaving(false)
   }
 
   async function handleExpense(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(expenseAmount)
     if (!amount || amount <= 0) return
-    setSaving(true)
-    await addExpense(session.id, { type: expenseType, amount, notes: expenseNotes || undefined })
+    if (!await save(() => addExpense(session.id, { type: expenseType, amount, notes: expenseNotes || undefined }))) return
     setExpenseAmount('')
     setExpenseNotes('')
     setShowExpense(false)
-    setSaving(false)
   }
 
   async function handleClose(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(payout)
     if (amount === null || amount < 0) return
-    const placeNum = place ? parseInt(place, 10) : undefined
-    setSaving(true)
-    await closeTournament(session.id, amount, placeNum, closeNotes)
-    setSaving(false)
+    const placeNum = place ? Number(place) : undefined
+    await save(() => closeTournament(session.id, amount, placeNum, closeNotes))
   }
 
   const totalExpenses = session.expenses.reduce((s, e) => s + e.amount, 0)
@@ -92,6 +87,7 @@ export function ActiveTournamentCard({ session }: ActiveTournamentCardProps) {
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-[var(--color-accent)] bg-[var(--color-surface)] p-4">
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
@@ -137,7 +133,7 @@ export function ActiveTournamentCard({ session }: ActiveTournamentCardProps) {
             </select>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-              <input autoFocus type="number" min="1" step="1" placeholder="Amount" value={entryAmount}
+              <input autoFocus type="number" min="0.01" step="0.01" placeholder="Amount" value={entryAmount}
                 onChange={e => setEntryAmount(e.target.value)} className="input" style={{ paddingLeft: '1.75rem' }} />
             </div>
           </div>
@@ -156,7 +152,7 @@ export function ActiveTournamentCard({ session }: ActiveTournamentCardProps) {
             </select>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-              <input autoFocus type="number" min="0" step="1" placeholder="Amount" value={expenseAmount}
+              <input autoFocus type="number" min="0.01" step="0.01" placeholder="Amount" value={expenseAmount}
                 onChange={e => setExpenseAmount(e.target.value)} className="input" style={{ paddingLeft: '1.75rem' }} />
             </div>
           </div>
@@ -175,7 +171,7 @@ export function ActiveTournamentCard({ session }: ActiveTournamentCardProps) {
               <label className="text-xs font-medium text-[var(--color-text-muted)]">Payout</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-                <input autoFocus type="number" min="0" step="1" placeholder="0" value={payout}
+                <input autoFocus type="number" min="0" step="0.01" placeholder="0" value={payout}
                   onChange={e => setPayout(e.target.value)} className="input" style={{ paddingLeft: '1.75rem' }} />
               </div>
             </div>

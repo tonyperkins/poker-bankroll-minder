@@ -25,7 +25,7 @@ Dexie.js (IndexedDB) · Supabase (Postgres + Auth + RLS) · Supabase magic-link 
   tiny dataset.
 - **Full reconciliation pull** — after upserting remote records, the pull removes local records that
   no longer exist in Supabase (unless `_dirty`). This handles cross-device hard-deletes.
-- **Sync mutex** — a `_syncing` flag prevents overlapping sync cycles from interval/online/debounce.
+- **Sync mutex** — `_syncing` coalesces overlapping triggers into a follow-up cycle.
 - **Soft deletes** via `deletedAt`. Never hard-delete client-side.
 - **CSV import idempotency** — `generateDeterministicUUID(namespace, key)` produces stable IDs so
   re-importing the same CSV is a no-op. A pre-insert guard also skips existing IDs.
@@ -59,6 +59,22 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
 - **Back-swipe-to-close modals**: attempted via `history.pushState` / `popstate`. The browser
   history API cannot reliably clean up dummy entries without an async `history.back()` call that
   races against the next modal mounting. Removed entirely — do not re-attempt this approach.
+
+## Deployment status — 2026-12-14 — LIVE
+
+Applied `002_guard_newer_writes.sql` directly to production via Supabase CLI.
+Verified all five update triggers, row-level security and unchanged row counts.
+`pbm-web` is healthy on `poker-bankroll-minder:reliability-20261214`
+(`4e731df6217d`). The public bundle `index-C3MttFn-.js` and service worker match
+the tested image. For first use, sign in online and wait for offline readiness.
+Reopening offline passed with a simulated account after the service worker activated.
+
+The image came from the local working tree. Update the Dockhand checkout to include
+this release before rebuilding there. To roll back the web app,
+tag `poker-bankroll-minder:rollback-f3a94bc961b0` as `poker-bankroll-minder:latest`,
+then use the existing Dockhand Compose project and `.env.dockhand` to run
+`up --no-build --no-deps --pull never --force-recreate --wait web`.
+Check container health and the public app after switching.
 
 ## Shipped features (post-MVP — current state of the app)
 
@@ -121,7 +137,7 @@ Rendered identically on both Home and Sessions tabs:
 - `onClose` prop retained (typed `_onClose`) for API compatibility; unused in tab context.
 
 ### New Session Sheet — last-used preferences
-- `localStorage` key `new_session_prefs` persists format, venueId, gameConfigId, buyIn.
+- `localStorage` key `new_session_prefs:<userId>` persists format, venueId, gameConfigId, buyIn.
 - Prefs written only on successful Start Session; cancelled opens do not overwrite.
 - Falls back gracefully to first valid option if a saved ID has been deleted.
 
@@ -137,17 +153,17 @@ Rendered identically on both Home and Sessions tabs:
 - Picker flyout has no height cap — all 4 suit rows visible; horizontal scroll per row.
 
 ### Backup system (`homelab/scripts/pbm-backup.mjs` + `homelab/.github/workflows/pbm-backup.yml`)
-- **Weekly GitHub Actions workflow** in the private `tonyperkins/homelab` repo runs every Sunday 06:00 UTC.
+- **Daily GitHub Actions workflow** in the private `tonyperkins/homelab` repo runs at 06:17 UTC.
 - Fetches all Supabase tables via REST API (`session`, `venue`, `game_config`,
   `venue_group`, `financial_transaction`) using `PBM_SUPABASE_SERVICE_ROLE_KEY` secret in homelab.
-- Commits `backups/poker-bankroll-minder/pbm-backup-YYYY-MM-DD.json` to homelab; keeps last 8 files.
+- Stores a `pbm-supabase-backup-<run-id>` recovery artifact. Check its expiration on the run.
 - This repo has **no backup script and no backup workflow** — `backups/` is gitignored here.
 
 ### Import / Export (`src/lib/csvUtility.ts`)
-- `exportSessionsCSV()` — native model CSV; covers cash + tournament; amounts in integer
+- `exportSessionsCSV(userId)` — native model CSV; covers cash + tournament; amounts in integer
   cents; JSONB columns for `buyIns`, `entries`, `expenses`. Filename: `pbm-sessions-<ts>.csv`.
-- `exportSessionsJSON()` — lossless JSON dump with embedded venue/config objects.
-  Filename: `pbm-sessions-<ts>.json`. Version field `1` for future import parsing.
+- `exportSessionsJSON(userId)` — session export with embedded venue/config objects.
+  Filename: `pbm-sessions-<ts>.json`. Version `1` excludes club fees and venue groups.
 - `importSessionsCSV()` — **legacy Poker Minder third-party format only**; intentionally
   preserved for migrating historical data. Do not remove or alter this function.
 - UI lives in `src/pages/settings/BackupTab.tsx` — two side-by-side export buttons.

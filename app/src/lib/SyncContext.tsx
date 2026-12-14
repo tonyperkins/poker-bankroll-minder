@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from './auth'
-import { syncNow } from './sync'
-import { db } from './db'
+import { countDirty, onScheduledSync, syncNow, type SyncResult } from './sync'
+import { useLiveQuery } from 'dexie-react-hooks'
 
-export type SyncState = 'idle' | 'syncing' | 'success' | 'error'
+export type SyncState = 'idle' | 'syncing' | SyncResult['state']
 
 interface SyncContextValue {
   state: SyncState
@@ -20,67 +20,41 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SyncState>('idle')
   const [error, setError] = useState<string | null>(null)
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null)
-  const [dirtyCount, setDirtyCount] = useState(0)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const userId = user?.id
+  const dirtyCount = useLiveQuery(() => userId ? countDirty(userId) : 0, [userId], 0)
 
-  async function countDirty() {
-    const tables = [db.sessions, db.venues, db.venueGroups, db.gameConfigs, db.financialTransactions]
-    let total = 0
-    for (const t of tables) {
-      total += await t.filter((r: { _dirty?: boolean }) => !!r._dirty).count()
-    }
-    setDirtyCount(total)
-  }
-
-  async function runSync(userId: string) {
+  const forceSync = useCallback(async () => {
+    if (!userId) return
     setState('syncing')
     setError(null)
-    try {
-      await syncNow(userId)
-      setLastSyncAt(new Date())
-      setState('success')
-      await countDirty()
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err)
-      setError(msg)
-      setState('error')
-    }
-  }
-
-  async function forceSync() {
-    if (!user) return
-    await runSync(user.id)
-  }
+    const result = await syncNow(userId)
+    if (result.state === 'success') setLastSyncAt(new Date())
+    if (result.state === 'error') setError(result.message)
+    setState(navigator.onLine ? result.state : 'offline')
+  }, [userId])
 
   useEffect(() => {
-    if (!user) return
-    const userId = user.id
-
-    // Initial sync on login
-    runSync(userId)
-    countDirty()
-
-    // Reconnect sync
-    const onOnline = () => runSync(userId)
-    window.addEventListener('online', onOnline)
-
-    // Sync when tab becomes visible (handles cross-device updates while tab was in background)
-    const onVisible = () => { if (document.visibilityState === 'visible') runSync(userId) }
-    document.addEventListener('visibilitychange', onVisible)
-
-    // Periodic sync every 5 minutes
-    intervalRef.current = setInterval(() => { runSync(userId) }, 5 * 60 * 1000)
-
+    if (!userId) return
+    const unsubscribe = onScheduledSync(forceSync)
+    const offline = () => setState('offline')
+    const visible = () => { if (document.visibilityState === 'visible') void forceSync() }
+    const interval = setInterval(forceSync, 5 * 60 * 1000)
+    window.addEventListener('online', forceSync)
+    window.addEventListener('offline', offline)
+    document.addEventListener('visibilitychange', visible)
+    void forceSync()
     return () => {
-      window.removeEventListener('online', onOnline)
-      document.removeEventListener('visibilitychange', onVisible)
-      if (intervalRef.current) clearInterval(intervalRef.current)
+      unsubscribe()
+      clearInterval(interval)
+      window.removeEventListener('online', forceSync)
+      window.removeEventListener('offline', offline)
+      document.removeEventListener('visibilitychange', visible)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id])
+  }, [userId, forceSync])
 
+  const displayState = state === 'success' && dirtyCount ? 'pending' : state
   return (
-    <SyncContext.Provider value={{ state, error, lastSyncAt, dirtyCount, forceSync }}>
+    <SyncContext.Provider value={{ state: displayState, error, lastSyncAt, dirtyCount, forceSync }}>
       {children}
     </SyncContext.Provider>
   )

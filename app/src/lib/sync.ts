@@ -1,6 +1,6 @@
 import type { Table } from 'dexie'
 import { db } from './db'
-import { supabase } from './supabase'
+import { clientReady } from './supabase'
 import type {
   LocalVenueGroup,
   LocalVenue,
@@ -30,9 +30,18 @@ function epochMs(ts: string): number {
   return new Date(ts).getTime()
 }
 
-/** Mutex — prevents overlapping sync cycles from the interval timer,
- *  the `online` event, and `scheduleSync()` debounce. */
-let _syncing = false
+async function getSupabase() {
+  const client = await clientReady
+  if (!client) throw new Error('Check the connection and project configuration.')
+  return client
+}
+
+interface SyncRecord {
+  id: string
+  userId: string
+  updatedAt: string
+  _dirty?: boolean
+}
 
 interface EntitySync<TLocal extends { id: string; updatedAt: string }> {
   table: () => Table<TLocal, string>
@@ -297,12 +306,8 @@ async function reMarkParentsDirty(
     const parentId = row[guard.rowKey] as string | null | undefined
     if (!parentId) continue
     const parentTable = ENTITIES[guard.parentIdx].table()
-    const parent = await parentTable.get(parentId)
-    if (parent) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await parentTable.where('id').equals(parentId).modify((r: any) => { r._dirty = true })
-      console.warn(`[sync] re-marked ${ENTITIES[guard.parentIdx].remote} [${parentId}] dirty — it exists locally but not in Supabase`)
-    }
+    await parentTable.where('id').equals(parentId).and(parent => parent.userId === row.user_id)
+      .modify(parent => { parent._dirty = true })
   }
 }
 
@@ -311,14 +316,13 @@ async function reMarkParentsDirty(
  * This catches parents that were created locally but never had `_dirty` set
  * (e.g. imported records), so they get pushed before their children are retried.
  */
-async function ensureParentsDirty(): Promise<void> {
+async function ensureParentsDirty(userId: string): Promise<void> {
   // For each child entity type that has FK guards, scan dirty children and
   // re-mark any locally-present parent that isn't already dirty.
-  for (const [childIdxStr, guards] of Object.entries(FK_GUARDS)) {
+  for (const [childIdxStr, guards] of Object.entries(FK_GUARDS).reverse()) {
     const childIdx = Number(childIdxStr)
     const childTable = ENTITIES[childIdx].table()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const dirtyChildren = await childTable.filter((r: any) => !!r._dirty).toArray()
+    const dirtyChildren = await childTable.where('userId').equals(userId).filter(r => !!r._dirty).toArray()
     if (dirtyChildren.length === 0) continue
     for (const guard of guards) {
       const parentTable = ENTITIES[guard.parentIdx].table()
@@ -329,32 +333,45 @@ async function ensureParentsDirty(): Promise<void> {
         const parentId = row[guard.rowKey] as string | null | undefined
         if (parentId) parentIds.add(parentId)
       }
-      // Mark any locally-present parent that isn't dirty as dirty.
-      for (const parentId of parentIds) {
-        const parent = await parentTable.get(parentId)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        if (parent && !(parent as any)._dirty) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await parentTable.where('id').equals(parentId).modify((r: any) => { r._dirty = true })
-          console.warn(`[sync] pre-marked ${ENTITIES[guard.parentIdx].remote} [${parentId}] dirty — referenced by dirty child but was not dirty itself`)
-        }
-      }
+      await parentTable.where('id').anyOf([...parentIds])
+        .and(parent => parent.userId === userId && !parent._dirty)
+        .modify(parent => { parent._dirty = true })
     }
   }
 }
 
-async function clearDirty<T extends { id: string; updatedAt: string }>(
-  table: ReturnType<EntitySync<T>['table']>,
-  records: T[]
-): Promise<void> {
-  await Promise.all(
-    records.map((r) =>
-      table.where('id').equals(r.id).modify((cur) => {
-        const c = cur as T & { _dirty?: boolean }
-        if (c.updatedAt === r.updatedAt) c._dirty = false
-      })
-    )
-  )
+async function sendRows<T extends SyncRecord>(e: EntitySync<T>, records: T[]) {
+  const client = await getSupabase()
+  const { data, error } = await client.from(e.remote)
+    .upsert(records.map(e.toRow), { onConflict: 'id' }).select('*')
+  if (error) {
+    if (error.code?.startsWith('22') || error.code?.startsWith('23')) return error
+    throw new Error(`Could not upload ${e.remote}. Retry in Account.`)
+  }
+  if (!Array.isArray(data) || data.length !== records.length) {
+    throw new Error(`Incomplete ${e.remote} acknowledgement. Changes remain pending.`)
+  }
+
+  // The newer-writes trigger can return the existing server winner instead.
+  const winners = new Map<string, T>()
+  for (const row of data) {
+    const winner = e.fromRow(row)
+    winners.set(winner.id, winner)
+  }
+  const table = e.table()
+  await db.transaction('rw', table, async () => {
+    const current = await table.bulkGet(records.map(r => r.id))
+    const confirmed: T[] = []
+    records.forEach((sent, i) => {
+      const winner = winners.get(sent.id)
+      if (!winner || winner.userId !== sent.userId || !(epochMs(winner.updatedAt) >= epochMs(sent.updatedAt))) {
+        throw new Error(`Incomplete ${e.remote} acknowledgement. Changes remain pending.`)
+      }
+      if (current[i]?.updatedAt === sent.updatedAt && current[i]?.userId === sent.userId) confirmed.push(winner)
+    })
+    if (confirmed.length) await table.bulkPut(confirmed)
+  })
+  return null
 }
 
 /**
@@ -371,15 +388,14 @@ async function clearDirty<T extends { id: string; updatedAt: string }>(
  *
  * @returns the set of IDs successfully pushed (to be added to confirmedIds).
  */
-async function pushEntity<T extends { id: string; updatedAt: string }>(
+async function pushEntity<T extends SyncRecord>(
   e: EntitySync<T>,
+  allDirty: T[],
   entityIdx: number,
   attemptedIds: Map<number, Set<string>>,
   confirmedIds: Map<number, Set<string>>
 ): Promise<Set<string>> {
   const pushed = new Set<string>()
-  const table = e.table()
-  const allDirty = await table.filter((r) => !!(r as T & { _dirty?: boolean })._dirty).toArray()
   if (allDirty.length === 0) return pushed
 
   const guards = FK_GUARDS[entityIdx] ?? []
@@ -420,168 +436,177 @@ async function pushEntity<T extends { id: string; updatedAt: string }>(
 
   if (ready.length === 0) return pushed
 
-  const rows = ready.map((r) => e.toRow(r))
-  const { error } = await supabase.from(e.remote).upsert(rows, { onConflict: 'id' })
-  if (!error) {
-    await clearDirty(table, ready)
-    ready.forEach((r) => pushed.add(r.id))
-    return pushed
-  }
-
-  // Bulk failed — fall back to per-record so valid rows still get through.
-  console.warn(`[sync] bulk push ${e.remote} failed (${error.message}), retrying per-record`)
-  for (let i = 0; i < ready.length; i++) {
-    const { error: rowErr } = await supabase.from(e.remote).upsert([rows[i]], { onConflict: 'id' })
-    if (!rowErr) {
-      await clearDirty(table, [ready[i]])
-      pushed.add(ready[i].id)
-    } else {
-      console.error(`[sync] push ${e.remote} [${ready[i].id}] skipped: ${rowErr.message}`)
-      // If this was a FK violation, re-mark the parent dirty so it gets
-      // pushed before this child is retried next cycle.
-      if (rowErr.message.includes('foreign key constraint')) {
-        await reMarkParentsDirty(rows[i], entityIdx)
-      }
+  for (let i = 0; i < ready.length; i += 100) {
+    const batch = ready.slice(i, i + 100)
+    const error = await sendRows(e, batch)
+    if (!error) {
+      batch.forEach(r => pushed.add(r.id))
+      continue
+    }
+    // Isolate invalid rows without clearing the rest of the pending queue.
+    for (const record of batch) {
+      const failure = batch.length === 1 ? error : await sendRows(e, [record])
+      if (!failure) pushed.add(record.id)
+      else if (failure.code === '23503') await reMarkParentsDirty(e.toRow(record), entityIdx)
     }
   }
   return pushed
 }
 
-// Repair orphaned FK references that would block push.
-// Venues may reference venue_groups that were hard-deleted before sync ran;
-// null them out so the venue record can still be pushed.
-async function repairOrphanedFKs(): Promise<void> {
-  const existingGroupIds = new Set((await db.venueGroups.toArray()).map((g) => g.id))
-  await db.venues
-    .filter((v) => !!v.venueGroupId && !existingGroupIds.has(v.venueGroupId!))
-    .modify({ venueGroupId: undefined, _dirty: true })
-}
-
-async function pullEntity<T extends { id: string; updatedAt: string }>(
-  e: EntitySync<T>,
-  userId: string
-): Promise<void> {
-  // Set an explicit high limit well above any realistic single-user dataset.
-  // PostgREST caps at 1000 rows by default; without this the reconciliation step
-  // below would delete every local row beyond that page as a false "orphan".
-  const PULL_LIMIT = 10_000
-  const { data, error } = await supabase
-    .from(e.remote)
-    .select('*')
-    .eq('user_id', userId)
-    .limit(PULL_LIMIT)
-
-  if (error) {
-    console.error(`[sync] pull ${e.remote} failed:`, error.message)
-    return
-  }
-
-  // Safety gate: if the response is exactly at the limit we may be seeing a
-  // truncated page.  Skip orphan-deletion in this case to avoid data loss.
-  // This is an extremely unlikely edge-case for a single-user dataset but
-  // protects against the worst outcome.
-  const responseIsTruncated = data && data.length === PULL_LIMIT
-
-  const table = e.table()
-  const remoteIds = new Set<string>()
-
-  // Upsert remote records into Dexie (last-write-wins by updatedAt).
-  if (data && data.length > 0) {
+async function pullEntity<T extends SyncRecord>(
+  entity: EntitySync<T>, userId: string, uploaded?: Set<string>
+) {
+  const client = await getSupabase()
+  const table = entity.table()
+  const before = await table.where('userId').equals(userId).toArray()
+  const versions = new Map(before.filter(row => !row._dirty).map(row => [row.id, row.updatedAt]))
+  const rows = new Map<string, T>()
+  let total: number | null = null
+  const incomplete = new Error(`Incomplete ${entity.remote} download. Local history retained.`)
+  do {
+    const { data, error, count } = await client.from(entity.remote)
+      .select('*', { count: 'exact' })
+      .eq('user_id', userId)
+      .order('id')
+      .range(rows.size, rows.size + 499)
+    if (error || !Array.isArray(data) || count === null || !Number.isSafeInteger(count) ||
+        (total !== null && total !== count) || (!data.length && rows.size < count)) throw incomplete
+    total = count
     for (const row of data) {
-      const remote = e.fromRow(row as Record<string, unknown>)
-      remoteIds.add(remote.id)
-      const local = await table.get(remote.id)
-      // Compare as epoch-ms so format differences ("…Z" vs "…+00:00") don't matter.
-      // Skip overwrite if local record is _dirty (unsent change) — keep the local version.
-      const localRecord = local as (T & { _dirty?: boolean }) | undefined
-      if (!local || (epochMs(remote.updatedAt) >= epochMs(local.updatedAt) && !localRecord?._dirty)) {
-        await table.put(remote)
-      }
+      const record = entity.fromRow(row)
+      if (record.userId !== userId || !record.id || rows.has(record.id) ||
+          !Number.isFinite(epochMs(record.updatedAt))) throw incomplete
+      rows.set(record.id, record)
     }
+  } while (rows.size < total)
+  if (rows.size !== total) throw incomplete
+  const missing = [...(uploaded ?? [])].filter(id => !rows.has(id))
+  if (missing.length) {
+    await table.where('id').anyOf(missing).and(row => row.userId === userId)
+      .modify(row => { row._dirty = true })
+    throw incomplete
   }
 
-  // Reconcile: remove local records that no longer exist in Supabase.
-  // This handles hard-deletes (e.g. "Wipe All" on another device).
-  // Guard: never delete records with _dirty — those are unsent local changes
-  // that haven't been pushed yet (e.g. created offline).
-  // Guard: skip if the response was potentially truncated (data-loss protection).
-  if (responseIsTruncated) {
-    console.warn(`[sync] pull ${e.remote}: response hit the limit (${PULL_LIMIT} rows) — skipping orphan reconciliation to prevent data loss`)
-    return
-  }
-
-  const allLocal = await table.toArray() as (T & { userId?: string; _dirty?: boolean })[]
-  const orphans: string[] = []
-  for (const local of allLocal) {
-    if (local.userId !== userId) continue   // skip other users' records
-    if (remoteIds.has(local.id)) continue   // still exists remotely — keep
-    if (local._dirty) continue              // unsent local change — keep
-    orphans.push(local.id)
-  }
-  if (orphans.length > 0) {
-    await table.bulkDelete(orphans)
-    console.warn(`[sync] reconciled ${e.remote}: removed ${orphans.length} orphaned local record(s)`)
+  return async () => {
+    const current = await table.where('userId').equals(userId).toArray()
+    const local = new Map(current.map(row => [row.id, row]))
+    const changes = [...rows.values()].filter(remote => {
+      const existing = local.get(remote.id)
+      return !existing || (!existing._dirty && epochMs(remote.updatedAt) > epochMs(existing.updatedAt))
+    })
+    const inserts = changes.filter(row => !local.has(row.id))
+    const updates = changes.filter(row => local.has(row.id))
+    const orphans = current.filter(row => !row._dirty && !rows.has(row.id) &&
+      versions.get(row.id) === row.updatedAt)
+    if (inserts.length) await table.bulkAdd(inserts)
+    if (updates.length) await table.bulkPut(updates)
+    if (orphans.length) await table.bulkDelete(orphans.map(row => row.id))
   }
 }
 
-export async function pushDirty(): Promise<void> {
-  if (!navigator.onLine) return
-  // Repair orphaned FKs (deleted parents) and ensure parents of dirty
-  // children are themselves dirty so they get pushed first.
-  await repairOrphanedFKs()
-  await ensureParentsDirty()
-  // attemptedIds: IDs that were dirty and tried this cycle (success or fail).
-  // confirmedIds: IDs that successfully landed in Supabase this cycle.
-  // Both maps are keyed by ENTITIES index. undefined = entity had no dirty rows.
-  const attemptedIds = new Map<number, Set<string>>()
-  const confirmedIds = new Map<number, Set<string>>()
-  for (let i = 0; i < ENTITIES.length; i++) {
-    const table = ENTITIES[i].table()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const dirtyRows = await table.filter((r: any) => !!r._dirty).toArray()
-    if (dirtyRows.length > 0) {
-      attemptedIds.set(i, new Set(dirtyRows.map((r: { id: string }) => r.id)))
-    }
-    const pushed = await pushEntity(ENTITIES[i], i, attemptedIds, confirmedIds)
-    if (pushed.size > 0) confirmedIds.set(i, pushed)
+const tables = ENTITIES.map(entity => entity.table())
+
+export async function countDirty(userId: string) {
+  const counts = await Promise.all(tables.map(table =>
+    table.where('userId').equals(userId).filter(row => !!row._dirty).count()))
+  return counts.reduce((total, count) => total + count, 0)
+}
+
+async function pushDirty(userId: string) {
+  await db.transaction('rw', tables, async () => {
+    const groups = new Set(await db.venueGroups.where('userId').equals(userId).primaryKeys())
+    await db.venues.where('userId').equals(userId)
+      .filter(venue => !!venue._dirty && !!venue.venueGroupId && !groups.has(venue.venueGroupId))
+      .modify(venue => {
+        venue.venueGroupId = undefined
+        venue.updatedAt = new Date(Math.max(Date.now(), epochMs(venue.updatedAt) + 1)).toISOString()
+      })
+    await ensureParentsDirty(userId)
+  })
+  const attempted = new Map<number, Set<string>>()
+  const confirmed = new Map<number, Set<string>>()
+  const failures: string[] = []
+  for (const [index, entity] of ENTITIES.entries()) {
+    const dirty = await entity.table().where('userId').equals(userId).filter(row => !!row._dirty).toArray()
+    if (!dirty.length) continue
+    attempted.set(index, new Set(dirty.map(row => row.id)))
+    const pushed = await pushEntity(entity, dirty, index, attempted, confirmed)
+    confirmed.set(index, pushed)
+    if (pushed.size !== dirty.length) failures.push(entity.remote)
+  }
+  if (failures.length) throw new Error(`Changes pending for ${failures.join(', ')}. Retry in Account.`)
+  return confirmed
+}
+
+async function checkSession(userId: string) {
+  const client = await getSupabase()
+  const { data, error } = await client.auth.getSession()
+  if (error || data.session?.user.id !== userId) {
+    throw new Error('Could not verify your session. Reconnect or sign in again to sync.')
   }
 }
 
-export async function pullAll(userId: string): Promise<void> {
-  if (!navigator.onLine) return
-  for (const e of ENTITIES) {
-    await pullEntity(e, userId)
-  }
-}
+export type SyncResult =
+  | { state: 'success' | 'offline' | 'pending' }
+  | { state: 'error'; message: string }
 
-/** Full reconciliation cycle: push local changes, then pull remote winners.
- *  Protected by a mutex so overlapping calls (interval, online, debounce) are
- *  silently dropped instead of interleaving. */
-export async function syncNow(userId: string): Promise<void> {
-  if (_syncing) {
-    console.warn('[sync] cycle already in progress — skipping')
-    return
-  }
-  _syncing = true
+async function reconcile(userId: string): Promise<SyncResult> {
+  if (!navigator.onLine) return { state: 'offline' }
   try {
-    await pushDirty()
-    await pullAll(userId)
-  } finally {
-    _syncing = false
+    await checkSession(userId)
+    const confirmed = await pushDirty(userId)
+    const apply: Array<() => Promise<void>> = []
+    for (const [index, entity] of ENTITIES.entries()) {
+      apply.push(await pullEntity(entity, userId, confirmed.get(index)))
+    }
+    await checkSession(userId)
+    await db.transaction('rw', tables, async () => {
+      for (const reconcileTable of apply) await reconcileTable()
+    })
+    return { state: await countDirty(userId) ? 'pending' : 'success' }
+  } catch (error) {
+    if (!navigator.onLine) return { state: 'offline' }
+    return { state: 'error', message: error instanceof Error ? error.message : 'Sync failed. Please retry.' }
   }
 }
 
-// ---------------------------------------------------------------------------
-// Debounced scheduler — called by the data-access layer after every write.
-// ---------------------------------------------------------------------------
+let _syncing: Promise<SyncResult> | null = null
+let activeUser: string | undefined
+let repeat = false
 
-let pending: ReturnType<typeof setTimeout> | null = null
+export async function syncNow(userId: string): Promise<SyncResult> {
+  if (_syncing) {
+    if (activeUser === userId) {
+      repeat = true
+      return _syncing
+    }
+    await _syncing
+    return syncNow(userId)
+  }
+  activeUser = userId
+  _syncing = (async () => {
+    let result: SyncResult
+    do {
+      repeat = false
+      result = await reconcile(userId)
+    } while (repeat)
+    return result
+  })().finally(() => { _syncing = null })
+  return _syncing
+}
+
+let pending: ReturnType<typeof setTimeout> | undefined
+let onWrite: (() => void) | undefined
+
+export function onScheduledSync(callback: () => void) {
+  onWrite = callback
+  return () => {
+    clearTimeout(pending)
+    onWrite = undefined
+  }
+}
 
 export function scheduleSync(delayMs = 1500): void {
-  if (pending) clearTimeout(pending)
-  pending = setTimeout(() => {
-    pending = null
-    if (_syncing) return  // don't pile up behind a running cycle
-    pushDirty().catch((err) => console.error('[sync] scheduled push failed:', err))
-  }, delayMs)
+  clearTimeout(pending)
+  pending = setTimeout(() => onWrite?.(), delayMs)
 }

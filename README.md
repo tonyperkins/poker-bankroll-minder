@@ -16,8 +16,8 @@ Fast session entry is the product. Everything else — analytics, sync, tools �
 | **Poker Tools** | Odds calculator (exact enumeration for flop/turn/river, MC fallback for pre-flop), chip chop calculator |
 | **Sync** | Dexie (IndexedDB) ↔ Supabase background sync — UI never awaits the network |
 | **Import** | Legacy CSV import (Poker Minder format) |
-| **Export** | Native CSV export (full model, both cash + tournament) and lossless JSON backup |
-| **Backups** | Automated weekly Supabase snapshot (workflow in private homelab repo) |
+| **Export** | Account-scoped CSV and JSON session exports |
+| **Backups** | Daily Supabase snapshot (workflow in private homelab repo) |
 | **Auth** | Supabase magic-link — no passwords |
 
 ---
@@ -68,17 +68,45 @@ The app runs at `http://localhost:5173` and hot-reloads.
 
 ### Supabase / database setup
 
-SQL DDL and RLS policies live in `supabase/`. Apply them via the Supabase dashboard
-or `supabase db push` if you have the CLI configured.
+For an existing installation of the initial schema, apply only
+[`002_guard_newer_writes.sql`](supabase/migrations/002_guard_newer_writes.sql) in the Supabase SQL editor
+before deploying the client. The five update triggers keep the server row when an incoming
+timestamp is older or equal. Check that all five tables have a `pbm_keep_newer_record` trigger.
+The client reads the winning row from each upsert.
+
+For a new database, apply [the initial schema](supabase/migrations/001_initial_schema.sql)
+and then migration 002. Version 000 is an inert placeholder to preserve migration history.
+The destructive reset lives in `supabase/dev/reset.sql` for disposable databases only.
+Never run the reset or a historical copy of migration 000 on an existing ledger.
+
+### Offline operation and regression tests
+
+Open the updated app while online and signed in once to cache the app shell and public
+project settings. A returning player can log sessions using the account stored on that
+device during a network outage. Reconnect and check **More → Account** before switching
+devices. If records are pending, keep the browser data intact. A project URL change blocks
+sync until the deployment points to the expected project again.
+
+Run from `app/` with Chromium installed for Playwright. To use a system browser, set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path. These tests use synthetic
+records and a simulated Supabase project. The production checks require a runtime-only build.
+
+```bash
+npm run test:e2e -- reliability.spec.ts sync.spec.ts
+VITE_SUPABASE_URL='' VITE_SUPABASE_ANON_KEY='' npm run build
+PBM_PWA=1 npm run test:e2e
+```
 
 ---
 
 ## Backup
 
-Automated weekly backups are handled by a scheduled workflow in the private
-[tonyperkins/homelab](https://github.com/tonyperkins/homelab) repository.
-Backup files are stored at `backups/poker-bankroll-minder/` in that repo and
-are never committed here.
+The private [homelab workflow](https://github.com/tonyperkins/homelab/actions/workflows/pbm-backup.yml)
+runs daily at 06:17 UTC. Download the `pbm-supabase-backup-<run-id>` artifact from a successful
+run before it expires. Check the run for the effective retention period. Verify `exportedAt`,
+version 1, and row counts for `session`, `financial_transaction`, `venue`, `venue_group`
+and `game_config` under `tables`. Keep this data private. Only records that reached Supabase
+can appear in these snapshots. Recovery requires a separate database restore procedure.
 
 ---
 
@@ -87,10 +115,10 @@ are never committed here.
 | Format | Direction | Notes |
 |---|---|---|
 | **Native CSV** | Export | Full model — both cash & tournament, amounts in cents, JSONB columns for buy-ins/entries/expenses |
-| **Native JSON** | Export | Lossless — embeds venue and config objects; suitable for full restore |
+| **Native JSON** | Export | Sessions with venue and game configuration details. Excludes fees and venue groups |
 | **Legacy CSV** | Import only | Poker Minder third-party format; preserved for migrating historical data |
 
-Access via **Settings → Backup** in the app.
+Use **More → Import / Export**. The app accepts only legacy Poker Minder CSV for import.
 
 ---
 

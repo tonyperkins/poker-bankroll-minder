@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { supabase } from './supabase'
+import { clientReady, storedSession } from './supabase'
 
 interface AuthContextValue {
   user: User | null
@@ -14,8 +14,9 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [session, setSession] = useState(storedSession)
+  const [loading, setLoading] = useState(!session)
+  const [configError, setConfigError] = useState(false)
 
   useEffect(() => {
     // Test mode: bypass auth for E2E screenshot testing (check URL param).
@@ -43,20 +44,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setLoading(false)
+    let cancelled = false
+    let unsubscribe: (() => void) | undefined
+    clientReady.then(client => {
+      if (cancelled) return
+      if (!client) {
+        setConfigError(true)
+        return
+      }
+      const { data } = client.auth.onAuthStateChange((event, current) => {
+        setSession(event === 'INITIAL_SESSION' && !current ? storedSession() : current)
+        setLoading(false)
+      })
+      unsubscribe = () => data.subscription.unsubscribe()
     })
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-    })
-
-    return () => listener.subscription.unsubscribe()
+    return () => {
+      cancelled = true
+      unsubscribe?.()
+    }
   }, [])
 
   async function signInWithEmail(email: string): Promise<{ error: string | null }> {
-    const { error } = await supabase.auth.signInWithOtp({
+    const client = await clientReady
+    if (!client) return { error: 'Reconnect and retry.' }
+    const { error } = await client.auth.signInWithOtp({
       email,
       options: { 
         shouldCreateUser: true,
@@ -67,7 +78,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
-    await supabase.auth.signOut()
+    const client = await clientReady
+    await client?.auth.signOut()
+  }
+
+  if (configError) {
+    return (
+      <main className="mx-auto max-w-sm space-y-4 p-6">
+        <h1 className="text-lg font-bold">Bankroll Minder</h1>
+        <p>Connection settings are missing or the project changed. Your local data has not been cleared.</p>
+        <p>Reconnect and retry. If this continues, check the deployment settings.</p>
+        <button className="btn-primary" onClick={() => window.location.reload()}>Retry</button>
+      </main>
+    )
   }
 
   return (

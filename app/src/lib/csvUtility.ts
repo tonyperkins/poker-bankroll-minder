@@ -235,8 +235,6 @@ export async function importSessionsCSV(csvText: string, userId: string): Promis
 //                      One row per session; JSONB columns for arrays.
 //                      Amounts are integer CENTS (avoids float drift).
 //
-// exportSessionsJSON → Full lossless JSON dump; round-trips perfectly on import.
-//
 // The legacy importSessionsCSV is intentionally preserved for re-importing
 // data from the original third-party tool format.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -250,11 +248,16 @@ function csvQuote(value: string | number | undefined | null): string {
   return `"${s}"`
 }
 
-export async function exportSessionsCSV(): Promise<string> {
-  const allSessions = await db.sessions.toArray()
-  const sessions = allSessions.filter(s => !s.deletedAt)
-  const venues   = await db.venues.toArray()
-  const configs  = await db.gameConfigs.toArray()
+function readExport(userId: string) {
+  return db.transaction('r', db.sessions, db.venues, db.gameConfigs, async () => ({
+    sessions: await db.sessions.where('userId').equals(userId).filter(row => !row.deletedAt).toArray(),
+    venues: await db.venues.where('userId').equals(userId).toArray(),
+    configs: await db.gameConfigs.where('userId').equals(userId).toArray(),
+  }))
+}
+
+export async function exportSessionsCSV(userId: string): Promise<string> {
+  const { sessions, venues, configs } = await readExport(userId)
 
   const venueMap  = new Map(venues.map((v: LocalVenue) => [v.id, v]))
   const configMap = new Map(configs.map((c: LocalGameConfig) => [c.id, c]))
@@ -356,11 +359,8 @@ export async function exportSessionsCSV(): Promise<string> {
   return rows.join('\n')
 }
 
-export async function exportSessionsJSON(): Promise<string> {
-  const allSessions = await db.sessions.toArray()
-  const sessions    = allSessions.filter(s => !s.deletedAt)
-  const venues      = await db.venues.toArray()
-  const configs     = await db.gameConfigs.toArray()
+export async function exportSessionsJSON(userId: string): Promise<string> {
+  const { sessions, venues, configs } = await readExport(userId)
 
   const venueMap  = new Map(venues.map((v: LocalVenue)      => [v.id, v]))
   const configMap = new Map(configs.map((c: LocalGameConfig) => [c.id, c]))

@@ -5,6 +5,7 @@
  * filters. Caller is responsible for sorting the result.
  */
 import type { Session, GameConfig } from '@/types'
+import { localDate } from './calendar'
 import { resolveFilterDates } from '@/lib/FilterContext'
 import type { SessionFilterState } from '@/lib/FilterContext'
 
@@ -23,10 +24,9 @@ export function filterSessions(
       return true
     })
     .filter(s => {
-      const ts = new Date(s.startedAt).getTime()
-      if (startDate && ts < new Date(startDate).getTime()) return false
-      if (endDate   && ts > new Date(endDate).getTime() + 86_399_999) return false
-      return true
+      if (!startDate && !endDate) return true
+      const day = localDate(new Date(s.startedAt))
+      return (!startDate || day >= startDate) && (!endDate || day <= endDate)
     })
     .filter(s => {
       if (filters.venueId      && s.venueId      !== filters.venueId)      return false

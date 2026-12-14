@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTransactions, saveTransaction, softDeleteTransaction } from '@/hooks/useTransactions'
 import { useVenues } from '@/hooks/useVenues'
 import { formatCurrency } from '@/lib/utils'
+import { localDate } from '@/lib/calendar'
 import { parseCents, centsToInput } from '@/lib/money'
 import { Calendar, Trash2, Clock, CreditCard, Receipt, X } from 'lucide-react'
 import type { LocalFinancialTransaction } from '@/lib/db'
@@ -17,11 +18,12 @@ function EditTransactionSheet({ tx, onClose }: EditSheetProps) {
   const venues = useVenues()
   const [type, setType] = useState<'membership' | 'time_purchase'>(tx.type)
   const [amount, setAmount] = useState(centsToInput(tx.amount))
-  const [date, setDate] = useState(tx.occurredAt.split('T')[0])
+  const [date, setDate] = useState(localDate(new Date(tx.occurredAt)))
   const [venueId, setVenueId] = useState(tx.venueId ?? '')
   const [notes, setNotes] = useState(tx.notes ?? '')
-  const [periodStart, setPeriodStart] = useState(tx.periodStart ? tx.periodStart.split('T')[0] : '')
-  const [periodEnd, setPeriodEnd] = useState(tx.periodEnd ? tx.periodEnd.split('T')[0] : '')
+  const [periodStart, setPeriodStart] = useState(tx.periodStart ? localDate(new Date(tx.periodStart)) : '')
+  const [periodEnd, setPeriodEnd] = useState(tx.periodEnd ? localDate(new Date(tx.periodEnd)) : '')
+  const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [showConfirmDelete, setShowConfirmDelete] = useState(false)
 
@@ -46,8 +48,10 @@ function EditTransactionSheet({ tx, onClose }: EditSheetProps) {
         periodEnd: type === 'membership' && periodEnd
           ? new Date(periodEnd + 'T12:00:00').toISOString()
           : undefined,
-      })
+      }, tx.updatedAt)
       onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the fee.')
     } finally {
       setSaving(false)
     }
@@ -55,9 +59,14 @@ function EditTransactionSheet({ tx, onClose }: EditSheetProps) {
 
   async function handleDeleteConfirm() {
     setSaving(true)
-    await softDeleteTransaction(tx.id)
-    setSaving(false)
-    onClose()
+    try {
+      await softDeleteTransaction(tx)
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete the fee.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -77,6 +86,8 @@ function EditTransactionSheet({ tx, onClose }: EditSheetProps) {
         </div>
 
         <form onSubmit={handleSave} className="flex flex-col gap-3">
+
+          {error && <p role="alert" className="text-red-400">{error}</p>}
 
           {/* Type */}
           <div className="flex flex-col gap-1">

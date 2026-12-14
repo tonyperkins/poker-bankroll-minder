@@ -21,9 +21,10 @@ export function toDollars(cents: number): number {
 
 /** Parse a user-typed dollar string to integer cents. null if not a number. */
 export function parseCents(input: string): number | null {
-  const n = parseFloat(input)
-  if (isNaN(n)) return null
-  return Math.round(n * 100)
+  const match = /^(-?)(\d*)(?:\.(\d{0,2}))?$/.exec(input.trim())
+  if (!match || (!match[2] && !match[3])) return null
+  const cents = Number(match[1] + match[2] + (match[3] ?? '').padEnd(2, '0'))
+  return Number.isSafeInteger(cents) ? cents : null
 }
 
 /** Cents → a string suitable for prefilling a dollar number input (no trailing .0). */

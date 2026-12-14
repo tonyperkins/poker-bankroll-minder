@@ -4,8 +4,8 @@ import { useTournamentSessions } from './useTournaments'
 import { useVenues } from './useVenues'
 import { useGameConfigs } from './useGameConfigs'
 import { deriveGameLabel } from '@/types'
-import { computePresetDates } from '@/pages/analytics/AnalyticsFilterPanel'
-import type { DateRangePreset } from '@/pages/analytics/AnalyticsFilterPanel'
+import { filterSessions } from '@/lib/filterSessions'
+import type { DateRangePreset } from '@/lib/calendar'
 import type { Session } from '@/types'
 
 // ── Exported types ─────────────────────────────────────────────────────────
@@ -74,43 +74,7 @@ export function useSessionFilters(storageKey: string): UseSessionFiltersReturn {
 
   function resetFilters() { setFilters({ ...EMPTY_FILTERS }) }
 
-  // Resolve effective date window
-  const effectiveDates = (() => {
-    const p = filters.datePreset
-    if (p !== 'custom' && p !== 'all') return computePresetDates(p)
-    return { startDate: filters.startDate, endDate: filters.endDate }
-  })()
-
-  const allSessions      = [...cashSessions, ...tournSessions]
-  const finishedSessions = allSessions.filter(s => !!s.endedAt)
-
-  const filteredSessions = finishedSessions
-    .filter(s => {
-      if (filters.format === 'cash')       return s.kind === 'cash'
-      if (filters.format === 'tournament') return s.kind === 'tournament'
-      return true
-    })
-    .filter(s => {
-      const ts = new Date(s.startedAt).getTime()
-      if (effectiveDates.startDate) {
-        if (ts < new Date(effectiveDates.startDate).getTime()) return false
-      }
-      if (effectiveDates.endDate) {
-        const endOfDay = new Date(effectiveDates.endDate).getTime() + 86_399_999
-        if (ts > endOfDay) return false
-      }
-      return true
-    })
-    .filter(s => {
-      if (filters.venueId      && s.venueId      !== filters.venueId)      return false
-      if (filters.gameConfigId && s.gameConfigId !== filters.gameConfigId) return false
-      if (filters.stakes) {
-        const cfg = gameConfigs.find(c => c.id === s.gameConfigId)
-        if (!cfg) return false
-        if (`$${cfg.stakes[0]}/$${cfg.stakes[1]}` !== filters.stakes) return false
-      }
-      return true
-    })
+  const filteredSessions = filterSessions([...cashSessions, ...tournSessions], filters, gameConfigs)
     .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
 
   const hasAdvanced = !!(filters.venueId || filters.gameConfigId || filters.stakes)

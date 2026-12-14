@@ -1,8 +1,9 @@
+import { useSyncStatus } from '@/lib/SyncContext'
 import { useState } from 'react'
 import { useCashSessions, useOpenCashSession } from '@/hooks/useSessions'
 import { useTournamentSessions, useOpenTournamentSession } from '@/hooks/useTournaments'
-import { useVenues } from '@/hooks/useVenues'
-import { useGameConfigs } from '@/hooks/useGameConfigs'
+import { useAllVenues } from '@/hooks/useVenues'
+import { useAllGameConfigs } from '@/hooks/useGameConfigs'
 import { deriveGameLabel } from '@/types'
 import type { Session } from '@/types'
 import { useGlobalFilters } from '@/lib/FilterContext'
@@ -17,13 +18,14 @@ import { EditSessionSheet } from './sessions/EditSessionSheet'
 export function SessionsPage() {
   const [editSession, setEditSession] = useState<Session | null>(null)
 
+  const { dirtyCount, state } = useSyncStatus()
   const { filters, hasActiveFilters } = useGlobalFilters()
   const openSession  = useOpenCashSession()
   const openTournament = useOpenTournamentSession()
   const cashSessions  = useCashSessions()
   const tournSessions = useTournamentSessions()
-  const venues        = useVenues()
-  const gameConfigs   = useGameConfigs()
+  const venues        = useAllVenues()
+  const gameConfigs   = useAllGameConfigs()
 
   // Filtered + newest-first
   const filteredSessions = filterSessions(
@@ -54,6 +56,11 @@ export function SessionsPage() {
 
       {/* ── Session list ─────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 px-3 pt-2 pb-4 min-h-[300px]">
+        {dirtyCount > 0 && (
+          <p role="status" className="text-xs text-[var(--color-text-muted)]">
+            Saved on this device · {dirtyCount} pending{state === 'error' && ' · Retry in Account'}
+          </p>
+        )}
         {/* Live session banner — shown at top when a session is active */}
         {openSession    && <ActiveSessionCard session={openSession} />}
         {openTournament && <ActiveTournamentCard session={openTournament} />}

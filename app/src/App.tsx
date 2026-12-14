@@ -12,7 +12,9 @@ import { AddSessionFAB } from '@/pages/sessions/AddSessionFAB'
 import { NewSessionSheet } from '@/pages/sessions/NewSessionSheet'
 import { NewPlayedSessionSheet } from '@/pages/sessions/NewPlayedSessionSheet'
 import { db } from '@/lib/db'
+import { useLocalSave } from '@/hooks/useLocalSave'
 import { saveTransaction } from '@/hooks/useTransactions'
+import { localDate } from '@/lib/calendar'
 import { parseCents } from '@/lib/money'
 import { generateUUID } from '@/lib/uuid'
 import { PWAUpdatePrompt } from '@/components/PWAUpdatePrompt'
@@ -28,10 +30,10 @@ function QuickRecordFeeModal({ type, onClose }: QuickRecordFeeModalProps) {
   const { user } = useAuth()
   const [amount, setAmount] = useState('')
   const [notes, setNotes] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0])
+  const [date, setDate] = useState(() => localDate(new Date()))
   const venues = useVenues()
   const [venueId, setVenueId] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { saving, save, error } = useLocalSave()
 
   // Load last used venue from previous transactions
   useState(() => {
@@ -55,25 +57,16 @@ function QuickRecordFeeModal({ type, onClose }: QuickRecordFeeModalProps) {
     const parsedAmount = parseCents(amount)
     if (parsedAmount === null || parsedAmount <= 0) return
 
-    setSaving(true)
-    const occurredAt = new Date(date + 'T12:00:00').toISOString()
-
-    try {
-      await saveTransaction({
-        id: generateUUID(),
-        userId: user.id,
-        type,
-        amount: parsedAmount,
-        venueId: venueId || undefined,
-        occurredAt,
-        notes: notes || undefined,
-      })
-      onClose()
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setSaving(false)
-    }
+    const saved = await save(() => saveTransaction({
+      id: generateUUID(),
+      userId: user.id,
+      type,
+      amount: parsedAmount,
+      venueId: venueId || undefined,
+      occurredAt: new Date(date + 'T12:00:00').toISOString(),
+      notes: notes || undefined,
+    }))
+    if (saved) onClose()
   }
 
   return (
@@ -128,6 +121,7 @@ function QuickRecordFeeModal({ type, onClose }: QuickRecordFeeModalProps) {
             />
           </div>
 
+          {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
           <button
             type="submit" disabled={saving}
             className="w-full rounded-xl bg-[#00A3FF] hover:bg-[#008CE0] py-3 text-xs font-bold text-white transition-all disabled:opacity-50 mt-1"
@@ -198,8 +192,9 @@ function App() {
 }
 
 function AppWithSync() {
+  const { user } = useAuth()
   return (
-    <SyncProvider>
+    <SyncProvider key={user?.id}>
       <FilterProvider>
         <App />
       </FilterProvider>

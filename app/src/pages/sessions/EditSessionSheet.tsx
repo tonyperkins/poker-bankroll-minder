@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { X, Trash2, Check } from 'lucide-react'
-import { closeCashSession, closeTournament, addBuyIn, addExpense, removeBuyIn, updateBuyIn, updateSessionTimes, updateExpenseAmount, removeExpense, softDeleteSession } from '@/hooks/useSessions'
+import { saveSessionDraft, softDeleteSession } from '@/hooks/useSessions'
+import { generateUUID } from '@/lib/uuid'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { parseCents, centsToInput } from '@/lib/money'
 import { sessionDurationHours } from '@/types'
-import type { CashSession, TournamentSession, ExpenseType, Session } from '@/types'
+import type { ExpenseType, Session } from '@/types'
 import { cn } from '@/lib/utils'
 
 function toDatetimeLocal(iso: string) {
@@ -31,23 +32,19 @@ interface EditSessionSheetProps {
   onClose: () => void
 }
 
-export function EditSessionSheet({ session, venueName, gameLabel, onClose }: EditSessionSheetProps) {
-  // If the session is a tournament, parse values safely
+export function EditSessionSheet({ session: original, venueName, gameLabel, onClose }: EditSessionSheetProps) {
+  const [session, setSession] = useState(original)
+  const [error, setError] = useState('')
   const isCash = session.kind === 'cash'
-  const cashSession = session as CashSession
-  const tournSession = session as TournamentSession
-
+  const investments = isCash ? session.buyIns : session.entries
   const duration = sessionDurationHours(session)
-  const totalBuyIns = isCash
-    ? cashSession.buyIns.reduce((s, b) => s + b.amount, 0)
-    : tournSession.entries.reduce((s, e) => s + e.amount, 0)
+  const totalBuyIns = investments.reduce((s, b) => s + b.amount, 0)
   const totalExpenses = session.expenses.reduce((s, e) => s + e.amount, 0)
 
-  const cashOutVal = isCash ? cashSession.cashOut : tournSession.payout?.amount
-  const profit = cashOutVal !== undefined ? cashOutVal - totalBuyIns : null
-
-  const [cashOut, setCashOut] = useState(centsToInput(cashOutVal))
-  const [place, setPlace] = useState<string>(tournSession.payout?.place?.toString() ?? '')
+  const [cashOut, setCashOut] = useState(centsToInput(isCash ? session.cashOut : session.payout?.amount))
+  const result = parseCents(cashOut)
+  const profit = result === null ? null : result - totalBuyIns
+  const [place, setPlace] = useState(isCash ? '' : session.payout?.place?.toString() ?? '')
   const [notes, setNotes] = useState(session.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [showConfirmDelete, setShowConfirmDelete] = useState(false)
@@ -71,93 +68,107 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
   const [editingExpenseAmount, setEditingExpenseAmount] = useState('')
 
-  async function handleSave(e: React.FormEvent) {
+  function draftTimes() {
+    if (!startedAt || !endedAt) {
+      setError('Enter both start and end times.')
+      return null
+    }
+    // Preserve seconds and timezone offset when the minute field was untouched.
+    const start = startedAt === toDatetimeLocal(session.startedAt) ? session.startedAt : fromDatetimeLocal(startedAt)
+    const end = session.endedAt && endedAt === toDatetimeLocal(session.endedAt) ? session.endedAt : fromDatetimeLocal(endedAt)
+    if (Date.parse(end) < Date.parse(start)) {
+      setError('End time cannot be before start time.')
+      return null
+    }
+    setError('')
+    return { startedAt: start, endedAt: end }
+  }
+
+  async function commit(write: () => Promise<void>) {
+    setSaving(true)
+    try {
+      await write()
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the session.')
+      setSaving(false)
+    }
+  }
+
+  function handleSave(e: React.FormEvent) {
     e.preventDefault()
-    const amount = parseCents(cashOut)
-    if (amount === null || amount < 0) return
-    setSaving(true)
-    if (editingTime) {
-      await updateSessionTimes(session.id, fromDatetimeLocal(startedAt), endedAt ? fromDatetimeLocal(endedAt) : session.endedAt ?? '')
-      setEditingTime(false)
+    if (result === null || result < 0) return setError('Enter a valid result, including 0 for a bust.')
+    if (editingBuyInIndex !== null || editingExpenseId || showBuyInForm || showExpenseForm) {
+      return setError('Finish or cancel the open amount editor first.')
     }
-    if (isCash) {
-      await closeCashSession(session.id, amount, notes || undefined)
-    } else {
-      await closeTournament(session.id, amount, place ? parseInt(place, 10) : undefined, notes || undefined)
-    }
-    setSaving(false)
-    onClose()
+    const times = draftTimes()
+    if (!times) return
+    const fields = { ...times, notes: notes || undefined }
+    return commit(() => saveSessionDraft(isCash
+      ? { ...session, ...fields, cashOut: result }
+      : { ...session, ...fields, payout: { amount: result, place: place ? Number(place) : undefined } }))
   }
 
-  async function handleDeleteConfirm() {
-    setSaving(true)
-    await softDeleteSession(session.id)
-    setSaving(false)
-    onClose()
+  function handleDeleteConfirm() {
+    return commit(() => softDeleteSession(original.id, original.updatedAt))
   }
 
-  async function handleSaveTimes() {
-    setSaving(true)
-    await updateSessionTimes(session.id, fromDatetimeLocal(startedAt), endedAt ? fromDatetimeLocal(endedAt) : session.endedAt ?? '')
-    setEditingTime(false)
-    setSaving(false)
-  }
-
-  async function handleAddBuyIn(e: React.FormEvent) {
+  function handleAddBuyIn(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(buyInAmount)
-    if (!amount || amount <= 0) return
-    setSaving(true)
-    await addBuyIn(session.id, amount)
+    if (!amount || amount <= 0 || !isCash) return
+    const item = { id: generateUUID(), amount, occurredAt: session.endedAt ?? session.startedAt }
+    setSession({ ...session, buyIns: [...session.buyIns, item] })
     setBuyInAmount('')
     setShowBuyInForm(false)
-    setSaving(false)
+    setError('')
   }
 
-  async function handleUpdateBuyIn(index: number) {
+  function handleUpdateBuyIn(index: number) {
     const amount = parseCents(editingBuyInValue)
-    if (!amount || amount <= 0) return
-    setSaving(true)
-    await updateBuyIn(session.id, index, amount)
+    if (!amount || amount <= 0) return setError('Enter a positive amount.')
+    setSession(isCash
+      ? { ...session, buyIns: session.buyIns.map((b, i) => i === index ? { ...b, amount } : b) }
+      : { ...session, entries: session.entries.map((b, i) => i === index ? { ...b, amount } : b) })
     setEditingBuyInIndex(null)
-    setSaving(false)
+    setError('')
   }
 
-  async function handleAddExpense(e: React.FormEvent) {
+  function handleAddExpense(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseCents(expenseAmount)
     if (!amount || amount <= 0) return
-    setSaving(true)
-    await addExpense(session.id, { type: expenseType, amount, notes: expenseNotes || undefined })
+    const item = { id: generateUUID(), type: expenseType, amount, notes: expenseNotes || undefined }
+    setSession({ ...session, expenses: [...session.expenses, item] })
     setExpenseAmount('')
     setExpenseNotes('')
     setShowExpenseForm(false)
-    setSaving(false)
+    setError('')
   }
 
-  async function handleUpdateExpenseAmount(expenseId: string) {
+  function handleUpdateExpenseAmount(expenseId: string) {
     const amount = parseCents(editingExpenseAmount)
-    if (!amount || amount <= 0) return
-    setSaving(true)
-    await updateExpenseAmount(session.id, expenseId, amount)
+    if (!amount || amount <= 0) return setError('Enter a positive amount.')
+    setSession({ ...session, expenses: session.expenses.map(e => e.id === expenseId ? { ...e, amount } : e) })
     setEditingExpenseId(null)
-    setSaving(false)
+    setError('')
   }
 
-  async function handleRemoveExpense(expenseId: string) {
-    await removeExpense(session.id, expenseId)
+  function handleRemoveExpense(expenseId: string) {
+    setSession({ ...session, expenses: session.expenses.filter(e => e.id !== expenseId) })
+    setEditingExpenseId(null)
   }
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60" onClick={saving ? undefined : onClose} />
       <div className="relative flex flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-[var(--color-border)] bg-[var(--color-surface)] p-6 pb-10 max-h-[90dvh]">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold">Edit Session</h2>
             <p className="text-xs text-[var(--color-text-muted)]">{venueName} · {gameLabel}</p>
           </div>
-          <button onClick={onClose} className="icon-btn"><X size={18} /></button>
+          <button aria-label="Close editor" disabled={saving} onClick={onClose} className="icon-btn"><X size={18} /></button>
         </div>
 
         {/* Summary stats */}
@@ -182,7 +193,12 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
         <div>
           <div className="flex items-center justify-between mb-1">
             <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">Date & Time</p>
-            <button onClick={() => setEditingTime(v => !v)} className="text-xs text-[var(--color-accent)]">
+            <button onClick={() => {
+              setStartedAt(toDatetimeLocal(session.startedAt))
+              setEndedAt(session.endedAt ? toDatetimeLocal(session.endedAt) : '')
+              setError('')
+              setEditingTime(v => !v)
+            }} className="text-xs text-[var(--color-accent)]">
               {editingTime ? 'Cancel' : 'Edit'}
             </button>
           </div>
@@ -196,7 +212,12 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                 <label className="text-xs text-[var(--color-text-muted)]">Ended</label>
                 <input type="datetime-local" value={endedAt} onChange={e => setEndedAt(e.target.value)} className="input" />
               </div>
-              <button onClick={handleSaveTimes} disabled={saving} className="btn-primary">Save Times</button>
+              <button onClick={() => {
+                const times = draftTimes()
+                if (!times) return
+                setSession({ ...session, ...times })
+                setEditingTime(false)
+              }} disabled={saving} className="btn-primary">Apply Times</button>
             </div>
           ) : (
             <div className="rounded-lg bg-[var(--color-surface-raised)] px-3 py-2 text-sm">
@@ -228,7 +249,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
             <form onSubmit={handleAddBuyIn} className="flex gap-2 mb-2">
               <div className="relative flex-1">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-                <input autoFocus type="number" min="1" step="1" placeholder="Amount"
+                <input autoFocus type="number" min="0.01" step="0.01" placeholder="Amount"
                   value={buyInAmount} onChange={e => setBuyInAmount(e.target.value)}
                   className="input" style={{ paddingLeft: '1.75rem' }} />
               </div>
@@ -237,22 +258,28 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
             </form>
           )}
           <ul className="flex flex-col gap-1">
-            {isCash ? (
-              cashSession.buyIns.map((b, i) => (
+            {investments.map((b, i) => (
                 <li key={i} className="rounded-lg bg-[var(--color-surface-raised)] px-3 py-2 text-sm">
                   {editingBuyInIndex === i ? (
                     <div className="flex gap-2">
                       <div className="relative flex-1">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-                        <input autoFocus type="number" min="1" step="1"
+                        <input autoFocus type="number" min="0.01" step="0.01"
                           value={editingBuyInValue} onChange={e => setEditingBuyInValue(e.target.value)}
                           className="input" style={{ paddingLeft: '1.75rem' }} />
                       </div>
-                      <button onClick={() => handleUpdateBuyIn(i)} disabled={saving} className="btn-primary px-3">
+                      <button aria-label="Apply amount" onClick={() => handleUpdateBuyIn(i)} disabled={saving} className="btn-primary px-3">
                         <Check size={14} />
                       </button>
                       <button onClick={() => setEditingBuyInIndex(null)} className="btn-secondary px-3">✕</button>
-                      <button onClick={() => removeBuyIn(session.id, i)} className="icon-btn text-[var(--color-red)]">
+                      <button aria-label="Remove investment"
+                        disabled={isCash ? investments.length === 1 : session.entries[i].type === 'initial'}
+                        onClick={() => {
+                          setSession(isCash
+                            ? { ...session, buyIns: session.buyIns.filter((_, j) => j !== i) }
+                            : { ...session, entries: session.entries.filter((_, j) => j !== i) })
+                          setEditingBuyInIndex(null)
+                        }} className="icon-btn text-[var(--color-red)] disabled:opacity-30">
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -261,20 +288,12 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                       className="flex w-full items-center justify-between"
                       onClick={() => { setEditingBuyInIndex(i); setEditingBuyInValue(centsToInput(b.amount)) }}
                     >
-                      <span>{formatCurrency(b.amount)}</span>
+                      <span>{!isCash && `${session.entries[i].type} `}{formatCurrency(b.amount)}</span>
                       <span className="text-xs text-[var(--color-text-muted)]">tap to edit</span>
                     </button>
                   )}
                 </li>
-              ))
-            ) : (
-              tournSession.entries.map((entry, i) => (
-                <li key={entry.id ?? i} className="flex justify-between rounded-lg bg-[var(--color-surface-raised)] px-3 py-2 text-sm">
-                  <span className="capitalize text-[var(--color-text-muted)]">{entry.type}</span>
-                  <span>{formatCurrency(entry.amount)}</span>
-                </li>
-              ))
-            )}
+              ))}
           </ul>
         </div>
 
@@ -294,7 +313,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                 </select>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-                  <input autoFocus type="number" min="0" step="1" placeholder="Amount"
+                  <input autoFocus type="number" min="0.01" step="0.01" placeholder="Amount"
                     value={expenseAmount} onChange={e => setExpenseAmount(e.target.value)}
                     className="input" style={{ paddingLeft: '1.75rem' }} />
                 </div>
@@ -315,7 +334,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                       <span className="capitalize text-[var(--color-text-muted)] flex-1">{e.type.replace('_', ' ')}</span>
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] text-xs">$</span>
-                        <input autoFocus type="number" min="0" step="1"
+                        <input autoFocus type="number" min="0.01" step="0.01"
                           value={editingExpenseAmount} onChange={ev => setEditingExpenseAmount(ev.target.value)}
                           className="input w-20 text-sm" style={{ paddingLeft: '1.25rem' }} />
                       </div>
@@ -323,7 +342,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
                         <Check size={14} />
                       </button>
                       <button onClick={() => setEditingExpenseId(null)} className="icon-btn">✕</button>
-                      <button onClick={() => handleRemoveExpense(e.id)} className="icon-btn text-[var(--color-red)]">
+                      <button aria-label="Remove expense" onClick={() => handleRemoveExpense(e.id)} className="icon-btn text-[var(--color-red)]">
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -351,7 +370,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
             <label className="text-xs font-medium text-[var(--color-text-muted)]">{isCash ? 'Cash out' : 'Payout'}</label>
             <div className="relative">
               <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">$</span>
-              <input type="number" min="0" step="1" placeholder="0"
+              <input type="number" min="0" step="0.01" placeholder="0"
                 value={cashOut} onChange={e => setCashOut(e.target.value)}
                 className="input" style={{ paddingLeft: '1.75rem' }} />
             </div>
@@ -365,12 +384,14 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
             </div>
           )}
           <input placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} className="input" />
+          {error && <p role="alert" className="text-sm text-[var(--color-red)]">{error}</p>}
           <div className="flex gap-2.5">
             <button type="submit" disabled={saving} className="btn-primary flex-1">
               {saving ? 'Saving…' : 'Save'}
             </button>
             <button
               type="button"
+              disabled={saving}
               onClick={onClose}
               className="btn-secondary flex-1"
             >
@@ -380,7 +401,7 @@ export function EditSessionSheet({ session, venueName, gameLabel, onClose }: Edi
 
           {showConfirmDelete ? (
             <div className="flex items-center gap-3 mt-2 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 w-full animate-in fade-in duration-200">
-              <span className="text-xs text-[var(--color-red)] font-medium flex-1">Delete this session permanently?</span>
+              <span className="text-xs text-[var(--color-red)] font-medium flex-1">Delete this session?</span>
               <div className="flex gap-2">
                 <button
                   type="button"

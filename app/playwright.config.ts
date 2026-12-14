@@ -1,6 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const production = process.env.PBM_PWA === '1'
+const baseURL = production ? 'http://127.0.0.1:4173' : 'http://localhost:5173'
+
 export default defineConfig({
+  testIgnore: production ? [] : ['**/offline.spec.ts'],
+  testMatch: production ? '**/offline.spec.ts' : '**/*.spec.ts',
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -8,7 +13,8 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL,
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH },
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -30,9 +36,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
+    command: production ? 'npm run preview -- --host 127.0.0.1 --strictPort' : 'npm run dev',
+    url: baseURL,
+    reuseExistingServer: !production && !process.env.CI,
     timeout: 120 * 1000,
   },
 });

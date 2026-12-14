@@ -1,6 +1,9 @@
 # Backup files — never commit to this public repo
 backups/
 
+# Local Supabase CLI state
+supabase/.temp/
+
 # Environment variables
 .env
 app/.env.local

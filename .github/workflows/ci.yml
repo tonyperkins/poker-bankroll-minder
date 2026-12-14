@@ -36,7 +36,12 @@ jobs:
 
       - name: Build
         run: npm run build
-        env:
-          # Vite inlines these at build time; placeholders satisfy the client module.
-          VITE_SUPABASE_URL: https://placeholder.supabase.co
-          VITE_SUPABASE_ANON_KEY: placeholder-anon-key
+
+      - name: Install Chromium for ledger checks
+        run: npx playwright install --with-deps chromium
+
+      - name: Check ledger edits and reconciliation
+        run: npm run test:e2e -- reliability.spec.ts sync.spec.ts
+
+      - name: Check production offline restart
+        run: PBM_PWA=1 npm run test:e2e

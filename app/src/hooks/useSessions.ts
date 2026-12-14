@@ -76,23 +76,71 @@ export function useOpenSession(): LocalSession | undefined {
 // marks `_dirty`, and schedules a background push. Never awaits the network.
 // ---------------------------------------------------------------------------
 
+function validateSession(session: LocalSession) {
+  if (!session.venueId || !session.gameConfigId) throw new Error('Select a venue and game.')
+  if (session.kind === 'tournament' && session.payout?.place != null &&
+      (!Number.isSafeInteger(session.payout.place) || session.payout.place < 1)) {
+    throw new Error('Enter a positive finishing place.')
+  }
+  const cash = session.kind === 'cash'
+  const investments = cash ? session.buyIns : session.entries
+  const result = cash ? session.cashOut : session.payout?.amount
+  if (!investments.length || (!cash && !session.entries.some(e => e.type === 'initial'))) {
+    throw new Error('Keep at least one buy-in or initial tournament entry.')
+  }
+  if ([...investments, ...session.expenses].some(e => !Number.isSafeInteger(e.amount) || e.amount <= 0)) {
+    throw new Error('Buy-ins, entries and expenses must be positive amounts.')
+  }
+  if (!Number.isFinite(Date.parse(session.startedAt)) ||
+      (session.endedAt != null && !(Date.parse(session.endedAt) >= Date.parse(session.startedAt)))) {
+    throw new Error('End time cannot be before start time.')
+  }
+  if (session.endedAt && (result == null || !Number.isSafeInteger(result) || result < 0)) {
+    throw new Error('Enter a non-negative cash-out or payout.')
+  }
+}
+
 async function persist(session: LocalSession): Promise<void> {
-  await db.sessions.put(session)
+  validateSession(session)
+  await db.transaction('rw', db.sessions, async () => {
+    if (!session.endedAt) await assertNoOpenSession(session.userId)
+    await db.sessions.add(session)
+  })
   scheduleSync()
+}
+
+async function mutateSession(id: string, change: (current: LocalSession) => LocalSession) {
+  await db.transaction('rw', db.sessions, async () => {
+    const current = await db.sessions.get(id)
+    if (!current || current.deletedAt) throw new Error('This session is no longer available.')
+    const next = change(current)
+    if (!next.deletedAt) validateSession(next)
+    // Two writes within one clock tick must not share a sync acknowledgement.
+    const updatedAt = new Date(Math.max(Date.now(), Date.parse(current.updatedAt) + 1)).toISOString()
+    await db.sessions.put({ ...next, updatedAt, _dirty: true })
+  })
+  scheduleSync()
+}
+
+export function saveSessionDraft(draft: LocalSession) {
+  return mutateSession(draft.id, current => {
+    if (current.userId !== draft.userId || current.kind !== draft.kind ||
+        Date.parse(current.updatedAt) !== Date.parse(draft.updatedAt)) {
+      throw new Error('This session changed. Close and reopen it before editing again.')
+    }
+    if (!draft.endedAt) throw new Error('Enter an end time.')
+    return draft
+  })
 }
 
 async function mutateCash(
   sessionId: string,
   fn: (s: LocalCashSession) => LocalCashSession
 ): Promise<void> {
-  const session = await db.sessions.get(sessionId)
-  if (!session || session.kind !== 'cash') return
-  const updated: LocalCashSession = {
-    ...fn(session as LocalCashSession),
-    updatedAt: now(),
-    _dirty: true,
-  }
-  await persist(updated)
+  await mutateSession(sessionId, session => {
+    if (session.kind !== 'cash') throw new Error('Expected a cash session.')
+    return fn(session)
+  })
 }
 
 export async function startCashSession(
@@ -101,7 +149,6 @@ export async function startCashSession(
   gameConfigId: string,
   initialBuyIn: number
 ): Promise<string> {
-  await assertNoOpenSession(userId)
   const ts = now()
   const id = generateId()
   const session: LocalCashSession = {
@@ -146,19 +193,9 @@ export async function closeCashSession(
   await mutateCash(sessionId, (s) => ({
     ...s,
     cashOut,
-    notes: notes || undefined,
+    notes: notes || s.notes,
     endedAt: s.endedAt ?? now(),
   }))
-}
-
-export async function updateSessionTimes(
-  sessionId: string,
-  startedAt: string,
-  endedAt: string
-): Promise<void> {
-  const session = await db.sessions.get(sessionId)
-  if (!session) return
-  await persist({ ...session, startedAt, endedAt: endedAt || undefined, updatedAt: now(), _dirty: true })
 }
 
 // -- Expenses (shared by cash & tournament) ----------------------------------
@@ -167,41 +204,18 @@ export async function addExpense(
   sessionId: string,
   expense: Omit<SessionExpense, 'id'>
 ): Promise<void> {
-  const session = await db.sessions.get(sessionId)
-  if (!session) return
   const newExpense: SessionExpense = { ...expense, id: generateId() }
-  await persist({
+  await mutateSession(sessionId, session => ({
     ...session,
     expenses: [...session.expenses, newExpense],
-    updatedAt: now(),
-    _dirty: true,
-  })
-}
-
-export async function updateExpenseAmount(
-  sessionId: string,
-  expenseId: string,
-  amount: number
-): Promise<void> {
-  const session = await db.sessions.get(sessionId)
-  if (!session) return
-  await persist({
-    ...session,
-    expenses: session.expenses.map((e) => (e.id === expenseId ? { ...e, amount } : e)),
-    updatedAt: now(),
-    _dirty: true,
-  })
+  }))
 }
 
 export async function removeExpense(sessionId: string, expenseId: string): Promise<void> {
-  const session = await db.sessions.get(sessionId)
-  if (!session) return
-  await persist({
+  await mutateSession(sessionId, session => ({
     ...session,
     expenses: session.expenses.filter((e) => e.id !== expenseId),
-    updatedAt: now(),
-    _dirty: true,
-  })
+  }))
 }
 
 // ---------------------------------------------------------------------------
@@ -213,14 +227,10 @@ async function mutateTournament(
   sessionId: string,
   fn: (s: LocalTournamentSession) => LocalTournamentSession
 ): Promise<void> {
-  const session = await db.sessions.get(sessionId)
-  if (!session || session.kind !== 'tournament') return
-  const updated: LocalTournamentSession = {
-    ...fn(session as LocalTournamentSession),
-    updatedAt: now(),
-    _dirty: true,
-  }
-  await persist(updated)
+  await mutateSession(sessionId, session => {
+    if (session.kind !== 'tournament') throw new Error('Expected a tournament.')
+    return fn(session)
+  })
 }
 
 export async function startTournamentSession(
@@ -230,7 +240,6 @@ export async function startTournamentSession(
   initialEntry: number,
   tournamentName?: string
 ): Promise<string> {
-  await assertNoOpenSession(userId)
   const ts = now()
   const id = generateId()
   const session: LocalTournamentSession = {
@@ -281,7 +290,7 @@ export async function closeTournament(
   await mutateTournament(sessionId, (s) => ({
     ...s,
     payout: { amount: payoutAmount, place },
-    notes: notes || undefined,
+    notes: notes || s.notes,
     endedAt: s.endedAt ?? now(),
   }))
 }
@@ -323,11 +332,13 @@ export async function logCompletedTournament(input: {
 
 // -- Soft delete (spec §4.3) -------------------------------------------------
 
-export async function softDeleteSession(sessionId: string): Promise<void> {
-  const session = await db.sessions.get(sessionId)
-  if (!session) return
-  const ts = now()
-  await persist({ ...session, deletedAt: ts, updatedAt: ts, _dirty: true })
+export async function softDeleteSession(sessionId: string, expectedVersion?: string): Promise<void> {
+  await mutateSession(sessionId, session => {
+    if (expectedVersion && Date.parse(expectedVersion) !== Date.parse(session.updatedAt)) {
+      throw new Error('This session changed. Reopen it before deleting.')
+    }
+    return { ...session, deletedAt: now() }
+  })
 }
 
 // -- Backfill a completed cash session in one shot (Log Completed flow) ------
