@@ -162,3 +162,80 @@ test('calendar filters use the local start day across evening and DST boundaries
     month: { startDate: '2026-12-01', endDate: '2026-12-31' },
   })
 })
+
+for (const kind of ['cash', 'tournament'] as const) {
+  test(`live ${kind} tips stay in place, ignore a double tap and undo only the latest tip`, async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 320, height: 740 })
+    await localSession(page)
+    const sessionId = await page.evaluate(async format => {
+      const sessions = await import('/src/hooks/useSessions.ts')
+      const start = format === 'cash' ? sessions.startCashSession : sessions.startTournamentSession
+      const id = await start('test-user-id', 'venue', 'game', 20000)
+      await sessions.addExpense(id, { type: 'food_drink', amount: 611 })
+      await window.db!.sessions.toCollection().modify({ _dirty: false })
+      return id
+    }, kind)
+    const panel = page.getByRole('region', { name: 'Quick tip' })
+    const button = (name: string) => panel.getByRole('button', { name, exact: true })
+    const expenses = () => page.evaluate(async id => (await window.db!.sessions.get(id))!.expenses, sessionId)
+    await expect(button('$1')).toBeVisible()
+    await expect(button('$4')).toHaveCount(0)
+    await expect(button('$10')).toHaveCount(0)
+    const positions = () => Promise.all(['$1', '$2', '$3', '$5'].map(name => button(name).boundingBox()))
+    await expect(page.getByText(/Saved on this device/)).toHaveCount(0)
+    const initial = await positions()
+    for (const box of initial) {
+      expect(box!.width).toBeGreaterThanOrEqual(100)
+      expect(box!.height).toBeGreaterThanOrEqual(64)
+    }
+    await button('$2').dblclick()
+    await expect(panel.getByText('1× · $2')).toBeVisible()
+    await expect(panel.getByText('Added $2')).toBeVisible()
+    await expect(page.getByText(/Saved on this device/)).toBeVisible()
+    expect(await positions()).toEqual(initial)
+    await expect(button('Tip history')).toHaveAttribute('aria-expanded', 'false')
+    await button('Other amount').click()
+    await expect(button('$4')).toBeVisible()
+    await expect(button('$10')).toBeVisible()
+    const input = panel.getByLabel('Custom tip in dollars')
+    for (const value of ['0', '-2', '1.001']) {
+      await input.fill(value)
+      await expect(button('Add tip')).toBeDisabled()
+    }
+    await input.fill('3.45')
+    await expect(panel.getByText('Last tip $2')).toBeVisible()
+    await button('Add tip').click()
+    await expect(panel.getByText('2× · $5.45')).toBeVisible()
+    expect(await expenses()).toMatchObject([{ amount: 611 }, { amount: 200 }, { amount: 345 }])
+    await button('Undo last tip').dblclick()
+    await expect(panel.getByText('1× · $2')).toBeVisible()
+    expect(await expenses()).toMatchObject([{ type: 'food_drink', amount: 611 }, { type: 'tips', amount: 200 }])
+    await page.reload()
+    await page.getByRole('button', { name: 'Sessions' }).click()
+    await expect(panel.getByText('1× · $2')).toBeVisible()
+    await button('Other amount').click()
+    await button('$10').click()
+    await expect(panel.getByText('2× · $12')).toBeVisible()
+    await button('Tip history').click()
+    await button('Remove tip 1 of $2').click()
+    await expect(panel.getByText('1× · $10')).toBeVisible()
+    expect(await expenses()).toMatchObject([{ type: 'food_drink', amount: 611 }, { type: 'tips', amount: 1000 }])
+  })
+}
+
+test('stale Undo cannot remove another tip and a closed session rejects live tips', async ({ page }) => {
+  await localSession(page)
+  const result = await page.evaluate(async () => {
+    const sessions = await import('/src/hooks/useSessions.ts')
+    const id = await sessions.startCashSession('test-user-id', 'venue', 'game', 20000)
+    await sessions.addLiveTip(id, 200)
+    const first = (await window.db!.sessions.get(id))!.expenses[0]
+    await sessions.addLiveTip(id, 500)
+    const [stale] = await Promise.allSettled([sessions.removeExpense(id, first.id, true)])
+    await sessions.closeCashSession(id, 30000)
+    const [late] = await Promise.allSettled([sessions.addLiveTip(id, 300)])
+    const row = await window.db!.sessions.get(id)
+    return { stale: stale.status, late: late.status, amounts: row!.expenses.map(expense => expense.amount) }
+  })
+  expect(result).toEqual({ stale: 'rejected', late: 'rejected', amounts: [200, 500] })
+})

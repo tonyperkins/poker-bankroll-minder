@@ -573,6 +573,9 @@ menu with: New Active Session, Log Completed, Purchase Time, Purchase Membership
    buy-ins with **+ Add Buy-In** / **+ Rebuy / Add-on**, current amount invested, quick expense
    add, notes. Primary action: **Cash Out & End** (cash) / **Enter Result** (tournament). Editing
    `startedAt` allowed for the "forgot to start it" case.
+   Both formats offer one-tap tips in a fixed two-by-two grid ($1, $2 above $3, $5).
+   **Other amount** reveals $4, $10 and custom entry. Show the tip count and total,
+   confirm each local save, and allow Undo or removal from collapsed tip history offline.
 4. **Session Detail / Edit** — full breakdown: buy-ins/entries, cash-out/payout, expenses,
    duration, profit, $/hr, BB/hr, notes. Editable. Soft-delete from here.
 5. **Sessions List** — reverse-chron, filterable (kind, venue, game config, date range,

@@ -120,6 +120,10 @@ html, body, #root {
   transition: opacity 0.15s;
 }
 
+.live-action {
+  @apply flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface-raised text-[15px] font-medium;
+}
+
 .icon-btn {
   display: flex;
   align-items: center;

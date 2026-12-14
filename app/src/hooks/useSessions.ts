@@ -211,11 +211,25 @@ export async function addExpense(
   }))
 }
 
-export async function removeExpense(sessionId: string, expenseId: string): Promise<void> {
-  await mutateSession(sessionId, session => ({
-    ...session,
-    expenses: session.expenses.filter((e) => e.id !== expenseId),
-  }))
+export function addLiveTip(sessionId: string, amount: number) {
+  const tip: SessionExpense = { id: generateId(), type: 'tips', amount }
+  return mutateSession(sessionId, session => {
+    if (session.endedAt) throw new Error('This session has ended.')
+    return { ...session, expenses: [...session.expenses, tip] }
+  })
+}
+
+export function removeExpense(sessionId: string, expenseId: string, undoLastTip = false) {
+  return mutateSession(sessionId, session => {
+    if (session.endedAt) throw new Error('This session has ended.')
+    if (undoLastTip) {
+      const tips = session.expenses.filter(expense => expense.type === 'tips')
+      if (tips[tips.length - 1]?.id !== expenseId) throw new Error('Tips changed. Check the latest tip before undoing.')
+    }
+    const expenses = session.expenses.filter(expense => expense.id !== expenseId)
+    if (expenses.length === session.expenses.length) throw new Error('This expense has already been removed.')
+    return { ...session, expenses }
+  })
 }
 
 // ---------------------------------------------------------------------------

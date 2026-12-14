@@ -56,14 +56,14 @@ export function SessionsPage() {
 
       {/* ── Session list ─────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 px-3 pt-2 pb-4 min-h-[300px]">
+        {/* Live session banner — shown at top when a session is active */}
+        {openSession    && <ActiveSessionCard session={openSession} />}
+        {openTournament && <ActiveTournamentCard session={openTournament} />}
         {dirtyCount > 0 && (
           <p role="status" className="text-xs text-[var(--color-text-muted)]">
             Saved on this device · {dirtyCount} pending{state === 'error' && ' · Retry in Account'}
           </p>
         )}
-        {/* Live session banner — shown at top when a session is active */}
-        {openSession    && <ActiveSessionCard session={openSession} />}
-        {openTournament && <ActiveTournamentCard session={openTournament} />}
         {filteredSessions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/10 p-12 text-center flex flex-col items-center justify-center gap-2">
             <p className="text-sm font-semibold text-[#D4D4D8]">No sessions found.</p>

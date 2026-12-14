@@ -120,8 +120,13 @@ Rendered identically on both Home and Sessions tabs:
 - `formatDuration` outputs hours+minutes only (`232h 15m`), no days.
 
 ### Live session card (ActiveSessionCard / ActiveTournamentCard)
-- **Quick Tip row**: $1 $2 $3 $4 $5 $10 pill buttons that instantly log a tip expense.
-- **Expense list**: per-item rows with type label, amount, and working ✕ delete (calls `removeExpense`).
+- Both cards share `QuickTip.tsx`. Keep $1 and $2 in the larger top row and $3 and $5 below.
+  These four amounts covered 411 of 420 recorded tips. Fixed positions make repeated taps easier.
+  Keep growing lists and the pending-sync notice below the buttons.
+- **Other amount** offers $4, $10 and custom entry. Guard repeated adds and removals separately
+  for 400 ms so an accidental double tap is ignored and immediate Undo still works.
+- **Undo** checks the latest tip ID inside the local transaction. **Tip history** opens newest
+  first and supports removing a specific tip. Both operations require a live session.
 - Default expense type: `tips` (not food_drink).
 - Card lives on the **Sessions tab** (removed from Home/Analytics tab).
 

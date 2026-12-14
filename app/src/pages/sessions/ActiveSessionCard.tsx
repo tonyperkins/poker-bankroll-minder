@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { QuickTip } from './QuickTip'
 import { useLocalSave } from '@/hooks/useLocalSave'
 import { PlusCircle, CheckCircle, Receipt } from 'lucide-react'
 import { addBuyIn, addExpense, removeExpense, closeCashSession } from '@/hooks/useSessions'
@@ -34,9 +35,7 @@ interface ActiveSessionCardProps {
 export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
   const elapsed = useLiveTimer(session.startedAt)
   const totalBuyIns = session.buyIns.reduce((s, b) => s + b.amount, 0)
-  const tips = session.expenses.filter(e => e.type === 'tips')
-  const tipTotal = tips.reduce((s, e) => s + e.amount, 0)
-
+  const otherExpenses = session.expenses.filter(expense => expense.type !== 'tips')
   const [showBuyIn, setShowBuyIn] = useState(false)
   const [showExpense, setShowExpense] = useState(false)
   const [showClose, setShowClose] = useState(false)
@@ -66,11 +65,6 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
     setExpenseAmount('')
     setExpenseNotes('')
     setShowExpense(false)
-  }
-
-  async function handleQuickTip(dollars: number) {
-    if (saving) return
-    await save(() => addExpense(session.id, { type: 'tips', amount: dollars * 100, notes: undefined }))
   }
 
   async function handleClose(e: React.FormEvent) {
@@ -106,26 +100,6 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
             <span key={i} className="rounded-full bg-[var(--color-surface-raised)] px-2 py-0.5 text-xs text-[var(--color-text-muted)]">
               {formatCurrency(b.amount)}
             </span>
-          ))}
-        </div>
-      )}
-
-      {/* Expenses — compact inline pills */}
-      {session.expenses.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {session.expenses.map((exp, i) => (
-            <div key={exp.id ?? i} className="flex items-center gap-1.5 rounded-full bg-[var(--color-surface-raised)] border border-white/8 pl-3.5 pr-2 py-1.5">
-              <span className="text-xs font-semibold text-white">{formatCurrency(exp.amount)}</span>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => save(() => removeExpense(session.id, exp.id))}
-                className="flex items-center justify-center w-4 h-4 rounded-full text-[var(--color-text-muted)] hover:text-[var(--color-red)] transition-colors text-[11px] leading-none"
-                aria-label="Delete expense"
-              >
-                ✕
-              </button>
-            </div>
           ))}
         </div>
       )}
@@ -195,43 +169,40 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
       {/* Actions */}
       {!showBuyIn && !showExpense && !showClose && (
         <div className="flex flex-col gap-2">
-
-          {/* Quick tip pills */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex gap-1 flex-wrap">
-              {[1, 2, 3, 4, 5, 10].map(d => (
-                <button
-                  key={d}
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleQuickTip(d)}
-                  className="rounded-lg bg-[#00A3FF]/10 border border-[#00A3FF]/20 text-[#00A3FF] text-[16px] font-bold px-2.5 py-1 hover:bg-[#00A3FF]/20 active:scale-95 transition-all disabled:opacity-40"
-                >
-                  ${d}
-                </button>
-              ))}
-            </div>
-            {tipTotal > 0 && (
-              <span className="text-xs font-semibold text-[var(--color-text-muted)] shrink-0 tabular-nums">
-                {tips.length}× · {formatCurrency(tipTotal)}
-              </span>
-            )}
-          </div>
-
+          <QuickTip key={session.id} session={session} save={save} saving={saving} />
           <div className="grid grid-cols-3 gap-2">
-            <button onClick={() => setShowBuyIn(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
+            <button onClick={() => setShowBuyIn(true)} className="live-action">
               <PlusCircle size={18} />
               Rebuy
             </button>
-            <button onClick={() => setShowExpense(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
+            <button onClick={() => setShowExpense(true)} className="live-action">
               <Receipt size={18} />
               Expense
             </button>
-            <button onClick={() => setShowClose(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
+            <button onClick={() => setShowClose(true)} className="live-action">
               <CheckCircle size={18} />
               Close
             </button>
           </div>
+        </div>
+      )}
+      {/* Expenses — compact inline pills */}
+      {otherExpenses.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {otherExpenses.map((exp, i) => (
+            <div key={exp.id ?? i} className="flex items-center gap-1.5 rounded-full bg-[var(--color-surface-raised)] border border-white/8 pl-3.5 pr-2 py-1.5">
+              <span className="text-xs font-semibold text-[var(--color-text-primary)]">{formatCurrency(exp.amount)}</span>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => save(() => removeExpense(session.id, exp.id))}
+                className="flex items-center justify-center size-[44px] rounded-full text-[var(--color-text-muted)] hover:text-[var(--color-red)] transition-colors text-[16px] leading-none"
+                aria-label="Delete expense"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { QuickTip } from './QuickTip'
 import { useLocalSave } from '@/hooks/useLocalSave'
 import { PlusCircle, CheckCircle, Receipt } from 'lucide-react'
 import { addEntry, addExpense, closeTournament } from '@/hooks/useSessions'
@@ -117,13 +118,6 @@ export function ActiveTournamentCard({ session }: ActiveTournamentCardProps) {
         </div>
       )}
 
-      {/* Expenses */}
-      {totalExpenses > 0 && (
-        <p className="text-xs text-[var(--color-text-muted)]">
-          Expenses: {formatCurrency(totalExpenses)}
-        </p>
-      )}
-
       {/* Inline forms */}
       {showEntry && (
         <form onSubmit={handleEntry} className="flex flex-col gap-2">
@@ -201,20 +195,29 @@ export function ActiveTournamentCard({ session }: ActiveTournamentCardProps) {
 
       {/* Actions */}
       {!showEntry && !showExpense && !showClose && (
-        <div className="grid grid-cols-3 gap-2">
-          <button onClick={() => setShowEntry(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
-            <PlusCircle size={18} />
-            Entry
-          </button>
-          <button onClick={() => setShowExpense(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
-            <Receipt size={18} />
-            Expense
-          </button>
-          <button onClick={() => setShowClose(true)} className="btn-secondary flex flex-col items-center gap-1 py-3 text-xs">
-            <CheckCircle size={18} />
-            Result
-          </button>
+        <div className="flex flex-col gap-2">
+          <QuickTip key={session.id} session={session} save={save} saving={saving} />
+          <div className="grid grid-cols-3 gap-2">
+            <button onClick={() => setShowEntry(true)} className="live-action">
+              <PlusCircle size={18} />
+              Entry
+            </button>
+            <button onClick={() => setShowExpense(true)} className="live-action">
+              <Receipt size={18} />
+              Expense
+            </button>
+            <button onClick={() => setShowClose(true)} className="live-action">
+              <CheckCircle size={18} />
+              Result
+            </button>
+          </div>
         </div>
+      )}
+      {/* Expenses */}
+      {totalExpenses > 0 && (
+        <p className="text-xs text-[var(--color-text-muted)]">
+          Expenses: {formatCurrency(totalExpenses)}
+        </p>
       )}
     </div>
   )
