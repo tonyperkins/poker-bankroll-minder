@@ -17,7 +17,7 @@ const sections: { id: SettingsSection; label: string; description: string }[] = 
   { id: 'venues',  label: 'Venues',         description: 'Manage clubs and card rooms' },
   { id: 'games',   label: 'Game Configs',    description: 'Stakes and game types' },
   { id: 'account', label: 'Account',         description: 'Sign-in and profile' },
-  { id: 'backup',  label: 'Import / Export', description: 'Export sessions or import legacy CSV' },
+  { id: 'backup',  label: 'Import / Export', description: 'Back up, restore or export' },
 ]
 
 export function SettingsPage({ initialSection, onClose }: SettingsPageProps) {

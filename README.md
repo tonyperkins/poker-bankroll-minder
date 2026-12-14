@@ -15,9 +15,9 @@ Fast session entry is the product. Everything else — analytics, sync, tools �
 | **Expenses** | Per-session expenses with quick-tip CTAs ($1–$10), itemised delete |
 | **Poker Tools** | Odds calculator (exact enumeration for flop/turn/river, MC fallback for pre-flop), chip chop calculator |
 | **Sync** | Dexie (IndexedDB) ↔ Supabase background sync — UI never awaits the network |
-| **Import** | Legacy CSV import (Poker Minder format) |
+| **Import** | Preview and restore ledger backups or import legacy Poker Minder CSV |
 | **Export** | Account-scoped CSV and JSON session exports |
-| **Backups** | Daily Supabase snapshot (workflow in private homelab repo) |
+| **Backups** | Offline device backups and daily Supabase snapshots |
 | **Auth** | Supabase magic-link — no passwords |
 
 ---
@@ -92,7 +92,7 @@ Run from `app/` with Chromium installed for Playwright. To use a system browser,
 records and a simulated Supabase project. The production checks require a runtime-only build.
 
 ```bash
-npm run test:e2e -- reliability.spec.ts sync.spec.ts
+npm run test:e2e -- reliability.spec.ts sync.spec.ts backup.spec.ts
 VITE_SUPABASE_URL='' VITE_SUPABASE_ANON_KEY='' npm run build
 PBM_PWA=1 npm run test:e2e
 ```
@@ -101,12 +101,62 @@ PBM_PWA=1 npm run test:e2e
 
 ## Backup
 
-The private [homelab workflow](https://github.com/tonyperkins/homelab/actions/workflows/pbm-backup.yml)
-runs daily at 06:17 UTC. Download the `pbm-supabase-backup-<run-id>` artifact from a successful
-run before it expires. Check the run for the effective retention period. Verify `exportedAt`,
-version 1, and row counts for `session`, `financial_transaction`, `venue`, `venue_group`
-and `game_config` under `tables`. Keep this data private. Only records that reached Supabase
-can appear in these snapshots. Recovery requires a separate database restore procedure.
+### Save a device copy
+
+Use **More → Import / Export → Download backup**. Save the `pbm-ledger-*.json` file
+outside the browser, preferably in encrypted storage. It contains private notes and
+financial history in plain text. The SHA-256 checksum detects accidental edits, but
+anyone with the file can recompute it. Use only files you trust.
+
+Version 2 includes the signed-in player's saved sessions (including live play), fees,
+venues, groups and game configurations in one local snapshot. It includes unsynced
+changes, archived items and deletion records. Finish saving any open forms first.
+Sign-in credentials, device preferences and unsaved drafts are excluded. A device
+can back up only the data it holds. Before retiring a phone, check **More → Account**
+and save a copy even if sync is failing. Never clear the only device with pending edits.
+
+### Recover a lost device or missing records
+
+1. Stop editing on other devices. Save a fresh device copy on each surviving device.
+   On a replacement device, sign in online to the **same account**. Let the first sync
+   finish if possible. A previously configured device can also restore offline.
+2. Choose **More → Import / Export → Preview restore** and select a device backup
+   or an unzipped daily snapshot. Check the account, capture time, counts, finished
+   session profit and separate fee total. The totals describe the file before merging.
+   Cancel to leave the ledger unchanged.
+3. Review **Add**, **Update** and **Keep**. A missing ID is added. A newer file version
+   may replace a clean, older row. Pending local edits, local deletions, equal or newer
+   local versions and rows absent from the file stay untouched. Review any deletion
+   records carefully before accepting the extra confirmation. They can hide older
+   records after sync. A stale preview must be opened again.
+4. Tap **Restore**. The app writes all changes together on the device. Saved versions
+   retain their IDs and timestamps. Repeating the same restore adds no duplicates.
+   Reconnect, use **More → Account → Sync now**, and verify there are no pending
+   records. Newer server versions still win. Check Sessions with filters cleared,
+   Fees, venues and the live session before resuming play on another device.
+
+### Use the daily Supabase snapshot after an outage
+
+1. Open the private [backup workflow](https://github.com/tonyperkins/homelab/actions/workflows/pbm-backup.yml)
+   (scheduled daily at 06:17 UTC). Choose a successful run before the incident, check
+   its expiration and download `pbm-supabase-backup-<run-id>`. Unzip it privately.
+2. Check `pbm-backup-YYYY-MM-DD.json` for `version: 1`, the expected `exportedAt` and
+   all five arrays in `tables`. Compare counts for `session`, `financial_transaction`,
+   `venue`, `venue_group` and `game_config` with the run log and a known good ledger.
+   The external script uses one limited request per table. A successful run alone
+   cannot prove completeness. Investigate suspicious cutoffs or missing records.
+   Changes that never reached Supabase require a device backup.
+3. Use the recovery steps above. The app accepts a single account's snapshot and
+   rejects mixed owners, missing references and invalid amounts. If a file fails,
+   keep the original intact and try another verified copy. For a recovery drill,
+   stop at preview on a real device. Exercise writes only with disposable fixtures.
+
+**Recovery limits.** This merges ledger data and does not restore Auth, schema or
+the Supabase project. If the database is missing, restore the original project,
+account identity, schema, RLS and migration 002 before reconnecting devices. If
+that is impossible, preserve local copies for administrator-led recovery. A newer
+erroneous edit or deletion must be reviewed separately. Do not rewrite timestamps,
+substitute user IDs, run the development reset or clear browser storage to force a restore.
 
 ---
 
@@ -114,11 +164,14 @@ can appear in these snapshots. Recovery requires a separate database restore pro
 
 | Format | Direction | Notes |
 |---|---|---|
+| **Ledger JSON v2** | Backup and restore | All five stores, including pending edits |
+| **Daily snapshot v1** | Restore | All five Supabase tables for one account |
 | **Native CSV** | Export | Full model — both cash & tournament, amounts in cents, JSONB columns for buy-ins/entries/expenses |
 | **Native JSON** | Export | Sessions with venue and game configuration details. Excludes fees and venue groups |
 | **Legacy CSV** | Import only | Poker Minder third-party format; preserved for migrating historical data |
 
-Use **More → Import / Export**. The app accepts only legacy Poker Minder CSV for import.
+Use **More → Import / Export**. Session exports are for analysis. The separate
+legacy CSV importer starts immediately when a file is selected.
 
 ---
 

@@ -42,7 +42,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Check ledger edits and reconciliation
-        run: npm run test:e2e -- reliability.spec.ts sync.spec.ts
+        run: npm run test:e2e -- reliability.spec.ts sync.spec.ts backup.spec.ts
 
       - name: Check production offline restart
         run: PBM_PWA=1 npm run test:e2e

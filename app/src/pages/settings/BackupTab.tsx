@@ -1,158 +1,195 @@
-import { useState } from 'react'
-import { Download, Upload, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Download, FileUp, ShieldCheck, Upload } from 'lucide-react'
 import { importSessionsCSV, exportSessionsCSV, exportSessionsJSON } from '@/lib/csvUtility'
 import { useAuth } from '@/lib/auth'
+import { createBackup, previewRestore, type RestorePreview } from '@/lib/backup'
+import { formatCurrency } from '@/lib/utils'
+
+const labels = {
+  sessions: 'Sessions', venues: 'Venues', venueGroups: 'Venue groups',
+  gameConfigs: 'Games', financialTransactions: 'Club fees',
+}
+const baseButton = 'flex w-full min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-[15px] font-semibold disabled:opacity-50'
+const button = baseButton + ' bg-white/5 hover:bg-white/10'
+const primary = baseButton + ' bg-[#005FB8] hover:bg-[#0072D7]'
+
+function download(contents: string, name: string, format: 'json' | 'csv') {
+  const type = format === 'csv' ? 'text/csv' : 'application/json'
+  const url = URL.createObjectURL(new Blob([contents], { type: type + ';charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `pbm-${name}-${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}.${format}`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+function Review({ preview, account, onCancel, onConfirm, busy }: {
+  preview: RestorePreview
+  account: string
+  onCancel: () => void
+  onConfirm: (allowDeletions: boolean) => void
+  busy: boolean
+}) {
+  const [confirmed, setConfirmed] = useState(false)
+  const { kept } = preview
+  return (
+    <section aria-label="Restore preview" className="space-y-3">
+      <div>
+        <h3 className="text-[18px] font-bold">Restore preview</h3>
+        <p className="text-[#BAC0CB] break-words">{preview.source} · {new Date(preview.exportedAt).toLocaleString()}</p>
+        <p className="break-all">Account matched · {account}</p>
+      </div>
+      <table className="w-full text-right tabular-nums text-[13px]">
+        <thead className="text-[#BAC0CB]">
+          <tr><th className="text-left">Records</th><th>File</th><th>Add</th><th>Update</th><th>Keep</th></tr>
+        </thead>
+        <tbody>
+          {preview.counts.map(row => (
+            <tr key={row.name} className="border-t border-white/10">
+              <th scope="row" className="py-1.5 pr-1 text-left font-medium">{labels[row.name]}</th>
+              <td>{row.add + row.update + row.keep}</td>
+              <td>{row.add}</td><td>{row.update}</td><td>{row.keep}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="rounded-lg bg-white/5 p-2 space-y-1 tabular-nums">
+        <p className="flex justify-between gap-2 flex-wrap">File session P/L <strong>{formatCurrency(preview.totals.profit)}</strong></p>
+        <p className="flex justify-between gap-2 flex-wrap">File club fees <strong>{formatCurrency(preview.totals.fees)}</strong></p>
+        <p className="text-[13px] text-[#BAC0CB]">Totals exclude live play and deleted records. Fees are separate from P/L.</p>
+      </div>
+      <p>{preview.pending} pending at backup</p>
+      {preview.counts.some(row => row.keep > 0) && (
+        <p className="text-[#BAC0CB]">Keeping local records · {kept.pending} pending · {kept.deleted} deleted · {kept.newer} newer · {kept.equal} same timestamp</p>
+      )}
+      <p className="text-[#BAC0CB]">Only newer file versions can update synced records. Pending edits, local deletions and records missing from the file stay untouched. Restored changes will sync when online.</p>
+      {preview.deletions > 0 && (
+        <label className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-2 text-amber-200">
+          <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}
+            className="mt-0.5 size-4 shrink-0" disabled={busy} />
+          Apply {preview.deletions} deletion {preview.deletions === 1 ? 'record' : 'records'}. This can hide older records on other devices after sync.
+        </label>
+      )}
+      {preview.changes > 0 ? (
+        <button className={primary} disabled={busy || (preview.deletions > 0 && !confirmed)} onClick={() => onConfirm(confirmed)}>
+          {busy ? 'Restoring…' : `Restore ${preview.changes} ${preview.changes === 1 ? 'record' : 'records'}`}
+        </button>
+      ) : <p role="status">Nothing to restore. All records were kept.</p>}
+      <button className={button} onClick={onCancel} disabled={busy}>{preview.changes ? 'Cancel' : 'Close preview'}</button>
+    </section>
+  )
+}
 
 export function BackupTab() {
   const { user } = useAuth()
-  const [importing, setImporting] = useState(false)
-  const [exporting, setExporting] = useState(false)
-  const [exportingJson, setExportingJson] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  return user ? <LedgerFiles key={user.id} userId={user.id} account={user.email ?? user.id} /> : null
+}
 
-  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file || !user) return
+function LedgerFiles({ userId, account }: { userId: string; account: string }) {
+  const [preview, setPreview] = useState<RestorePreview | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const backupInput = useRef<HTMLInputElement>(null)
+  const csvInput = useRef<HTMLInputElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
 
-    setImporting(true)
-    setError(null)
-    setSuccess(null)
+  useEffect(() => {
+    if (preview || message || error) panel.current?.scrollIntoView({ block: 'start' })
+  }, [preview, message, error])
 
-    const reader = new FileReader()
-    reader.onload = async (event) => {
-      try {
-        const text = event.target?.result as string
-        const result = await importSessionsCSV(text, user.id)
-        if (result.imported > 0) {
-          setSuccess(`Successfully imported ${result.imported} sessions!`)
-        }
-        if (result.errors.length > 0) {
-          setError(`Import completed with errors:\n${result.errors.slice(0, 5).join('\n')}${result.errors.length > 5 ? `\n...and ${result.errors.length - 5} more errors` : ''}`)
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to read/parse CSV file.')
-      } finally {
-        setImporting(false)
-        // Reset file input
-        e.target.value = ''
+  async function run(task: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await task()
+    } catch (failure) {
+      setPreview(null)
+      setError(failure instanceof Error ? failure.message : 'Could not process this file.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function saveBackup() {
+    return run(async () => {
+      const { json, warning } = await createBackup(userId)
+      download(json, 'ledger', 'json')
+      if (warning) setError(warning)
+      else setMessage('Backup prepared. Save the downloaded file somewhere private.')
+    })
+  }
+
+  function readFile(input: HTMLInputElement, kind: 'backup' | 'csv') {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    return run(async () => {
+      if (kind === 'backup') {
+        setPreview(await previewRestore(await file.text(), userId))
+      } else {
+        const result = await importSessionsCSV(await file.text(), userId)
+        setMessage(`Imported ${result.imported} sessions.`)
+        if (result.errors.length) setError(result.errors.slice(0, 5).join('\n'))
       }
-    }
-    reader.readAsText(file)
+    })
   }
 
-  async function handleExport() {
-    if (!user) return
-    setExporting(true)
-    setError(null)
-    setSuccess(null)
-    try {
-      const csvText = await exportSessionsCSV(user.id)
-      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
-      link.setAttribute('href', url)
-      link.setAttribute('download', `pbm-sessions-${timestamp}.csv`)
-      link.style.visibility = 'hidden'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      setSuccess('Sessions exported as CSV!')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to export CSV.')
-    } finally {
-      setExporting(false)
-    }
+  function restore(allowDeletions: boolean) {
+    if (!preview) return
+    return run(async () => {
+      await preview.apply(userId, allowDeletions)
+      setMessage(`Restored ${preview.changes} locally. Check sync in More → Account before switching devices.`)
+      setPreview(null)
+    })
   }
 
-  async function handleExportJSON() {
-    if (!user) return
-    setExportingJson(true)
-    setError(null)
-    setSuccess(null)
-    try {
-      const jsonText = await exportSessionsJSON(user.id)
-      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
-      link.setAttribute('href', url)
-      link.setAttribute('download', `pbm-sessions-${timestamp}.json`)
-      link.style.visibility = 'hidden'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      setSuccess('Sessions exported as JSON!')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to export JSON.')
-    } finally {
-      setExportingJson(false)
-    }
+  function exportSessions(format: 'csv' | 'json') {
+    return run(async () => {
+      const contents = await (format === 'csv' ? exportSessionsCSV(userId) : exportSessionsJSON(userId))
+      download(contents, 'sessions', format)
+      setMessage('Session export prepared.')
+    })
   }
 
   return (
-    <div className="flex flex-col gap-6 max-w-md">
-      <div>
-        <h3 className="text-sm font-semibold text-white uppercase tracking-wider mb-1">
-          Import / Export Data
-        </h3>
-        <p className="text-xs text-[#A1A1AA]">
-          CSV and JSON export your sessions. Club fees and venue groups are excluded.
-          Only legacy Poker Minder CSV files can be imported. Neither export can restore the ledger.
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        {/* Export buttons */}
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={handleExport}
-            disabled={exporting}
-            className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
-          >
-            <Download size={18} className="text-[#00A3FF]" />
-            <span className="whitespace-nowrap">{exporting ? 'Exporting…' : 'Export CSV'}</span>
-          </button>
-          <button
-            onClick={handleExportJSON}
-            disabled={exportingJson}
-            className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 transition-colors hover:bg-[#3F3F46] active:scale-98"
-          >
-            <Download size={18} className="text-[#4ADE80]" />
-            <span className="whitespace-nowrap">{exportingJson ? 'Exporting…' : 'Export JSON'}</span>
-          </button>
-        </div>
-
-        {/* Import Input */}
-        <label className="flex items-center justify-center gap-2 rounded-xl bg-[#27272A] p-4 text-sm font-bold text-white border border-white/5 cursor-pointer transition-colors hover:bg-[#3F3F46] active:scale-98">
-          <Upload size={18} className="text-[#4ADE80] shrink-0" />
-          <span className="whitespace-nowrap">{importing ? 'Importing sessions...' : 'Import from CSV'}</span>
-          <input
-            type="file"
-            accept=".csv"
-            onChange={handleImport}
-            disabled={importing}
-            className="hidden"
-          />
-        </label>
-      </div>
-
-      <div className="h-px bg-white/5 my-2" />
-
-      {/* Success/Error Alerts */}
-      {success && (
-        <div className="flex items-start gap-2.5 rounded-xl bg-[#4ADE80]/10 border border-[#4ADE80]/20 p-4 text-sm text-[#4ADE80]">
-          <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
-          <p className="whitespace-pre-wrap">{success}</p>
-        </div>
-      )}
-
-      {error && (
-        <div className="flex items-start gap-2.5 rounded-xl bg-[#F87171]/10 border border-[#F87171]/20 p-4 text-sm text-[#F87171]">
-          <AlertCircle size={16} className="mt-0.5 shrink-0" />
-          <p className="whitespace-pre-wrap">{error}</p>
-        </div>
+    <div ref={panel} className="mx-auto max-w-md space-y-4 text-[15px] leading-relaxed text-white">
+      {message && <p role="status" className="rounded-lg bg-emerald-400/10 p-3 text-emerald-300">{message}</p>}
+      {error && <p role="alert" className="whitespace-pre-wrap break-words rounded-lg bg-red-400/10 p-3 text-red-300">{error}</p>}
+      {preview ? <Review preview={preview} account={account} onCancel={() => setPreview(null)} onConfirm={restore} busy={busy} /> : (
+        <>
+          <section className="space-y-2 rounded-2xl border border-white/10 bg-[#13131A] p-3">
+            <h3 className="flex items-center gap-2 text-[18px] font-bold"><ShieldCheck size={20} className="text-emerald-400" /> Ledger backup</h3>
+            <p className="text-[#BAC0CB]">All sessions, fees, venues, groups and games on this device, including unsynced changes. Keep the unencrypted file private.</p>
+            <button className={primary} disabled={busy} onClick={saveBackup}><Download size={18} /> Download backup</button>
+            <button className={button} disabled={busy} onClick={() => backupInput.current?.click()}><FileUp size={18} /> Preview restore</button>
+            <input ref={backupInput} type="file" accept=".json,application/json" hidden aria-label="Ledger backup file"
+              onChange={event => readFile(event.currentTarget, 'backup')} />
+            <p className="text-[13px] text-[#BAC0CB]">Choose a backup or daily snapshot for this account. Review changes before saving.</p>
+          </section>
+          <section className="space-y-2">
+            <h3 className="text-[18px] font-bold">Session exports</h3>
+            <p className="text-[#BAC0CB]">For analysis only. CSV and JSON exports exclude club fees and venue groups and cannot restore your ledger.</p>
+            <div className="flex flex-wrap gap-2">
+              {(['csv', 'json'] as const).map(format => (
+                <button key={format} className={button + ' flex-1'} disabled={busy} onClick={() => exportSessions(format)}>
+                  <Download size={16} /> Export {format.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="space-y-2 border-t border-white/10 pt-3">
+            <h3 className="text-[18px] font-bold">Legacy import</h3>
+            <p className="text-[#BAC0CB]">Only original Poker Minder CSV files. Selecting a file starts the import immediately.</p>
+            <button className={button} disabled={busy} onClick={() => csvInput.current?.click()}><Upload size={18} /> Import from CSV</button>
+            <input ref={csvInput} type="file" accept=".csv" hidden aria-label="Legacy CSV file"
+              onChange={event => readFile(event.currentTarget, 'csv')} />
+          </section>
+        </>
       )}
     </div>
   )

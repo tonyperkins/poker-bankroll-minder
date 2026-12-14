@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 import { account, mockReplica } from './replica'
 
@@ -85,4 +86,62 @@ test('sign-out prevents reopening a previously cached account offline', async ({
   await page.reload()
   await expect(page.getByText('Send magic link')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sessions' })).toHaveCount(0)
+})
+
+test('a pending live session can move between two offline installations by file', async ({ page, browser, baseURL }) => {
+  const source = await mockReplica(page)
+  source.tables.venue[0].id = '11111111-0000-4000-8000-000000000001'
+  source.tables.game_config[0].id = '11111111-0000-4000-8000-000000000002'
+  const target = await browser.newPage({ baseURL, viewport: page.viewportSize() })
+  const destination = await mockReplica(target)
+  destination.tables.venue = []
+  destination.tables.game_config = []
+  try {
+    for (const device of [page, target]) {
+      await device.goto('/')
+      await account(device)
+      await expect(device.getByText(/^Synced/)).toBeVisible()
+      await device.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
+      await device.context().setOffline(true)
+    }
+    source.controls.offline = destination.controls.offline = true
+    await page.reload()
+    await page.getByRole('button', { name: 'Sessions' }).click()
+    await page.locator('nav button').nth(2).click()
+    await page.getByText('Active', { exact: true }).locator('+ button').click()
+    await page.getByPlaceholder('200').fill('105.17')
+    await page.getByText('Start Session', { exact: true }).click()
+    await page.getByRole('button', { name: '$2', exact: true }).click()
+    await expect(page.getByText('1× · $2')).toBeVisible()
+    await target.reload()
+    for (const device of [page, target]) {
+      await device.getByRole('button', { name: 'More', exact: true }).click()
+      await device.getByRole('button', { name: /Import \/ Export/ }).click()
+    }
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download backup' }).click()
+    const backup = await downloading
+    await target.getByLabel('Ledger backup file').setInputFiles({
+      name: backup.suggestedFilename(), mimeType: 'application/json',
+      buffer: await readFile(await backup.path()),
+    })
+    await expect(target.getByText(/1 pending at backup/)).toBeVisible()
+    await target.getByRole('button', { name: 'Restore 3 records' }).click()
+    await expect(target.getByText(/Restored 3 locally/)).toBeVisible()
+    await target.reload()
+    await target.getByRole('button', { name: 'Sessions' }).click()
+    await expect(target.getByText('1× · $2')).toBeVisible()
+    expect(source.controls.uploads).toHaveLength(0)
+    expect(destination.controls.uploads).toHaveLength(0)
+    destination.controls.offline = false
+    await target.context().setOffline(false)
+    await account(target)
+    await expect(target.getByText(/^Synced/)).toBeVisible()
+    expect(destination.tables.session).toHaveLength(1)
+    expect(destination.tables.session[0]).toMatchObject({
+      buy_ins: [{ amount: 10517 }], ended_at: null, expenses: [{ type: 'tips', amount: 200 }],
+    })
+  } finally {
+    await target.close()
+  }
 })

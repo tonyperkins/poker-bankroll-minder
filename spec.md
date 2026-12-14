@@ -643,14 +643,29 @@ profit after memberships · estimated effective hourly overhead · day-of-week /
   worker. Works added-to-home-screen on Android/iOS.
 - **Performance:** Home and Log interactive in <1s from cold on mid-range mobile. All reads from
   IndexedDB; no network on the render path.
-- **Data safety:** Dexie is durable on-device; Supabase is the backup. Manual **JSON export** and
-  **CSV export** available from day one (cheap insurance, also covers §13 import/export).
+- **Data safety:** The device ledger backup covers pending and synced rows. Daily snapshots
+  cover the replica. Session CSV and JSON exports remain separate from recovery.
 - **Accessibility:** large tap targets (live entry happens one-handed at a table), high contrast
   (dim rooms), respects reduced-motion.
 - **Money:** integers-as-dollars or fixed-precision; never float-accumulate currency in a way that
   drifts. Use a minor-unit or decimal-safe representation.
 
 ---
+
+### 12.1 Ledger backup and recovery
+
+- Read all five stores for the active account in a single Dexie transaction. Version 2
+  device files retain IDs, original timestamps, integer cents, nested collections,
+  live sessions, archives, soft deletions and pending flags. Include a SHA-256 checksum.
+- Accept the daily snapshot's version 1 `tables` format using the sync row mappings.
+  Reject session-only exports, invalid shapes, missing relationships, duplicate IDs,
+  multiple live sessions and any ownership conflict. Never reassign a record.
+- Preview additions, updates and retained rows per store. Preserve unsynced changes,
+  local deletions and versions with equal or newer timestamps. No inferred deletions
+  from missing rows. Require a separate acknowledgement to apply deletion records.
+- Recheck the preview against the current account ledger in a single write transaction.
+  Abort on intervening changes or write failure. Preserve original versions and queue
+  all written rows for the usual background reconciliation after commit.
 
 ## 13. MVP Scope & Phasing
 

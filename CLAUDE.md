@@ -60,18 +60,18 @@ Deferred: variance analytics, tags, multi-currency UI, membership amortization, 
   history API cannot reliably clean up dummy entries without an async `history.back()` call that
   races against the next modal mounting. Removed entirely — do not re-attempt this approach.
 
-## Deployment status — 2026-12-14 — LIVE
+## Deployment and rollback — 2026-12-14
 
 Applied `002_guard_newer_writes.sql` directly to production via Supabase CLI.
 Verified all five update triggers, row-level security and unchanged row counts.
-`pbm-web` is healthy on `poker-bankroll-minder:reliability-20261214`
-(`4e731df6217d`). The public bundle `index-C3MttFn-.js` and service worker match
-the tested image. For first use, sign in online and wait for offline readiness.
-Reopening offline passed with a simulated account after the service worker activated.
+Ledger backup and restore requires no additional migration. Check the running
+`pbm-web` image's `org.opencontainers.image.revision` label for the deployed
+commit. Update the Dockhand checkout to that revision before rebuilding there.
+For first use, sign in online and wait for offline readiness.
 
-The image came from the local working tree. Update the Dockhand checkout to include
-this release before rebuilding there. To roll back the web app,
-tag `poker-bankroll-minder:rollback-f3a94bc961b0` as `poker-bankroll-minder:latest`,
+The previous mobile release `poker-bankroll-minder:mobile-ef1e24a` (`84e22dfeedfc`)
+passed the Account layout and offline restart checks. To roll back the ledger
+backup release, tag that image as `poker-bankroll-minder:latest`,
 then use the existing Dockhand Compose project and `.env.dockhand` to run
 `up --no-build --no-deps --pull never --force-recreate --wait web`.
 Check container health and the public app after switching.
@@ -160,10 +160,17 @@ Rendered identically on both Home and Sessions tabs:
 - This repo has **no backup script and no backup workflow** — `backups/` is gitignored here.
 
 ### Import / Export (`src/lib/csvUtility.ts`)
+- **Ledger recovery** lives in `app/src/lib/backup.ts` and `backupFormat.ts`.
+  Device JSON v2 covers the active account's five stores, including unsynced edits.
+  Daily snapshot v1 uses the existing sync row mappings. Keep separate from the
+  session exports. See the recovery steps in `README.md`.
+- Restore is a previewed, atomic merge. Never overwrite pending edits, local
+  deletions or equal/newer versions. Preserve original timestamps and queue
+  restored records for sync. Never reset the database to test recovery.
 - `exportSessionsCSV(userId)` — native model CSV; covers cash + tournament; amounts in integer
   cents; JSONB columns for `buyIns`, `entries`, `expenses`. Filename: `pbm-sessions-<ts>.csv`.
 - `exportSessionsJSON(userId)` — session export with embedded venue/config objects.
   Filename: `pbm-sessions-<ts>.json`. Version `1` excludes club fees and venue groups.
 - `importSessionsCSV()` — **legacy Poker Minder third-party format only**; intentionally
   preserved for migrating historical data. Do not remove or alter this function.
-- UI lives in `src/pages/settings/BackupTab.tsx` — two side-by-side export buttons.
+- UI lives in `src/pages/settings/BackupTab.tsx` under More → Import / Export.

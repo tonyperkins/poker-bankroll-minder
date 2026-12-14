@@ -266,14 +266,17 @@ type LocalSessionPayout = LocalTournamentShape['payout']
 // Generic push / pull over the entity registry
 // ---------------------------------------------------------------------------
 
+// Keep dependency order for FK_GUARDS. Daily backups use these same row codecs.
+export const ledgerStores = {
+  venueGroups: venueGroupSync,
+  venues: venueSync,
+  gameConfigs: gameConfigSync,
+  financialTransactions: transactionSync,
+  sessions: sessionSync,
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ENTITIES: EntitySync<any>[] = [
-  venueGroupSync,
-  venueSync,
-  gameConfigSync,
-  transactionSync,
-  sessionSync,
-]
+const ENTITIES: EntitySync<any>[] = Object.values(ledgerStores)
 
 // FK dependency map: for each entity, which FK field on the row must be present
 // in the set of confirmed-pushed IDs for the named entity (by ENTITIES index).
