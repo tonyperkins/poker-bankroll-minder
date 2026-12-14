@@ -32,21 +32,21 @@ function SyncStatusRow() {
 
   return (
     <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <span className="shrink-0">{icon}</span>
-          <span className="text-sm text-[var(--color-text-primary)] truncate">{label}</span>
-          {dirtyCount > 0 && (
-            <span className="text-xs bg-orange-500/20 text-orange-400 rounded-full px-2 py-0.5 shrink-0">
-              {dirtyCount} unsynced
-            </span>
-          )}
+          <span className="text-sm text-[var(--color-text-primary)]">{label}</span>
         </div>
+        {dirtyCount > 0 && (
+          <span className="text-xs bg-orange-500/20 text-orange-400 rounded-full px-2 py-0.5">
+            {dirtyCount} unsynced
+          </span>
+        )}
         <button
           onClick={forceSync}
           disabled={state === 'syncing' || !online}
           className={cn(
-            'flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg transition-colors shrink-0 whitespace-nowrap',
+            'ml-auto flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg transition-colors shrink-0 whitespace-nowrap',
             state === 'syncing' || !online
               ? 'text-[var(--color-text-muted)] opacity-50 cursor-not-allowed'
               : 'text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10'

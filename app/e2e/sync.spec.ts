@@ -38,7 +38,7 @@ test('failed or uncounted pages retain local history until a complete retry', as
   await expect.poll(ids).toEqual(['first', 'replacement'])
 })
 
-test('a rejected upload stays pending and a delayed acknowledgement preserves the next edit', async ({ page }) => {
+test('a rejected upload stays pending and a delayed acknowledgement preserves the next edit', async ({ page, isMobile }) => {
   const { controls, tables } = await mockReplica(page)
   tables.session = [{ ...remote, id: 'cash' }]
   await page.goto('/')
@@ -52,8 +52,12 @@ test('a rejected upload stays pending and a delayed acknowledgement preserves th
   controls.rejectUpload = true
   await tip(100)
   await sync()
-  await expect(page.getByText('Sync failed')).toBeVisible()
+  const failure = page.getByText('Sync failed', { exact: true })
+  await expect(failure).toBeVisible()
   await expect(page.getByText(/unsynced/)).toBeVisible()
+  if (isMobile) await page.setViewportSize({ width: 320, height: 700 })
+  await expect(failure).toBeInViewport({ ratio: 1 })
+  expect(await failure.evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true)
   controls.rejectUpload = false
   let release!: () => void
   const hold = new Promise<void>(resolve => { release = resolve })
